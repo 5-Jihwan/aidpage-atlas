@@ -1,6 +1,6 @@
 /* AidPage Atlas 화면 로직 — 10-14 atlas.html 인라인 스크립트에서 분리(500줄 규칙). fetch 경로는 문서 기준이라 그대로. */
-import { DICT } from './i18n.js?v=20261015a';
-import { UI, ICON, COL, TN_EN, INST, INST_MAIN, TRAITS, UPPER_EN } from './atlas_i18n.js?v=20261015a';
+import { DICT } from './i18n.js?v=20261229b';
+import { UI, ICON, COL, TN_EN, INST, INST_MAIN, TRAITS, UPPER_EN, RULE_EN, SRC_EN, LAB_EN, EV_EN } from './atlas_i18n.js?v=20261229b';
 const V = '20260912a';
 /* ── UI strings (ko/en) ── */
 
@@ -9,6 +9,11 @@ let L = 'ko'; try { L = localStorage.getItem('aidpage-dex-lang') || 'ko'; } catc
 const HP = new URLSearchParams(location.hash.slice(1)); if (HP.get('l') === 'en' || HP.get('l') === 'ko') L = HP.get('l');
 const T = (k, v) => { let s = (UI[L] && UI[L][k]) ?? UI.ko[k] ?? k; if (v) for (const x in v) s = s.split(`{${x}}`).join(v[x]); return s; };
 const tn = k => L === 'en' ? (TN_EN[k] || k) : k;
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const ko2en = (s, map) => String(s || '').replace(/[가-힣]+/g, w => map[w] || TN_EN[w] || w);   // 자료에 한국어로 실린 낱말을 영문 카드에서 바꿔 적는다
+const evName = ev => L !== 'en' ? ev : ko2en(String(ev || '').replace(/제\s*(\d+)\s*호\s*태풍/g, 'Typhoon No. $1').replace(/(\d+)월/g, (_, n) => MON[n - 1] || _), EV_EN);
+const labTxt = s => L !== 'en' ? s : ko2en(s, LAB_EN);
+const KD = k => L === 'en' ? ({ 군: 'gun', 시: 'si', 구: 'gu' }[k] || k) : k;   // 영문 카드의 행정유형 이름
 const D = k => (DICT[L] && DICT[L]['ty.' + k + '.d']) || DICT.ko['ty.' + k + '.d'] || '';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -49,7 +54,8 @@ const sidoNm = r => L === 'en' ? (r.i.sido_name_en || r.i.sido_name || '') : (r.
 const upperNm = s => L === 'en' ? (UPPER_EN[s.upper] || s.upper || '') : (s.upper || '');
 const isLean = r => !!r.s.lean;
 const pk = r => r.s.primary + (isLean(r) ? '◌' : '');
-const basisKey = r => isLean(r) ? (r.s.lean.deg === '근접' ? 'lean' : 'faint') : r.s.basis || (r.s.primary === '바다' || r.s.primary === '마름' ? 'contact' : null);
+const basisKey = r => isLean(r) ? (r.s.lean.deg === '근접' ? 'lean' : 'faint') : r.s.basis || (r.s.primary === '바다' ? 'contact' : null);
+const dryN = s => (s.tags || []).includes('마름') ? ((s.metrics || {}).rz_t || {})['007'] || 0 : 0;  // 꼬리표: 상습가뭄재해지구 지정 수(주 타입 아님, 타입 v1.5)
 const TH = Ty.meta.thresholds || {};
 function sortRows() { rows.sort((a, b) => (a.i.sido || a.s.sido).localeCompare(b.i.sido || b.s.sido) || nm(a).localeCompare(nm(b), L === 'en' ? 'en' : 'ko')); }
 let sidos = [];
@@ -70,8 +76,8 @@ function chips(el, counts, set, labelOf = k => k, order = null, cls = () => '') 
   el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { const k = b.dataset.k; set.has(k) ? set.delete(k) : set.add(k); b.classList.toggle('is-on'); applyFilters(); }));
 }
 function buildFilters() {
-  chips($('#fPrim'), count(r => [pk(r)]), F.prim, k => k.endsWith('◌') ? `${tn(k.slice(0, -1))} ${T('bs.lean')}·${T('bs.faint')}` : tn(k), ['물', '산', '바다', '마름', '물◌', '산◌', '마름◌'], k => k.endsWith('◌') ? 'lean' : '');
-  chips($('#fBasis'), count(r => [basisKey(r)]), F.basis, k => T('bs.' + k), ['history', 'zone', 'contact', 'lean', 'faint']);
+  chips($('#fPrim'), count(r => [pk(r)]), F.prim, k => k.endsWith('◌') ? `${tn(k.slice(0, -1))} ${T('bs.lean')}·${T('bs.faint')}` : tn(k), ['물', '산', '바다', '물◌', '산◌'], k => k.endsWith('◌') ? 'lean' : '');
+  chips($('#fBasis'), count(r => [basisKey(r)]), F.basis, k => T('bs.' + k), ['history', 'slope', 'zone', 'contact', 'lean', 'faint']);
   chips($('#fSoc'), count(r => [r.s.social || '—']), F.soc, k => k === '—' ? T('none') : tn(k));
   chips($('#fTrait'), count(r => r.s.traits || []), F.trait, tn, TRAITS);
   if (O) chips($('#fInst'), count(r => r.o ? Object.keys(r.o.ord).filter(k => r.o.ord[k]) : []), F.inst, k => INST[k][L === 'en' ? 1 : 0], Object.keys(INST)); else $('#fInst').closest('details').hidden = true;
@@ -152,12 +158,12 @@ const bar = (l, v, thr, fmt, opts = {}) => {
 function primaryWhy(s) {
   const m = s.metrics || {};
   if (s.lean) return T('why.lean', { top: tn(s.lean.type), r: Math.round(s.lean.r * 100), list: Object.entries(s.lean.cand || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${tn(k)} ${Math.round(v * 100)}%`).join(' · ') });
-  if (s.primary === '물') return s.basis === 'zone' ? T('why.water.zone', { v: num(m.rzf, 1) }) : T('why.water', { v: pct(m.flood_r), t: pct(TH.flood_r) });
-  if (s.primary === '산') return s.basis === 'zone' ? T('why.mt.zone') : T('why.mt', { v: pct(m.ls_r), s: num(m.slope, 1), t: pct(TH.ls_r), st: num(TH.slope80, 1) });
-  if (s.primary === '바다') return T('why.sea') + (m.rzs ? T('why.sea.rz', { v: num(m.rzs, 1) }) : T('why.sea.p'));
-  if (s.primary === '마름') return T('why.dry', { v: num(m.rzd, 1) });
+  if (s.primary === '물') return s.basis === 'zone' ? T('why.water.zone', { n: (m.rz_t || {})['001'] || 0, v: num(m.rzf, 2) }) : T('why.water', { v: pct(m.flood_r), t: pct(TH.flood_r) });
+  if (s.primary === '산') return s.basis === 'zone' ? T('why.mt.zone', { n: (m.rz_t || {})['002'] || 0, v: num(m.rzc, 2) }) : T(s.basis === 'slope' ? 'why.mt.slope' : m.slope >= TH.slope ? 'why.mt.both' : 'why.mt', { v: pct(m.ls_r), s: num(m.slope, 1), t: pct(TH.ls_r), st: num(TH.slope, 1) });
+  if (s.primary === '바다') return T('why.sea', { km: num(m.coast_km, 1) }) + (m.coast_basis === 'split' ? T('why.sea.split') : '') + (m.rzs ? T('why.sea.rz', { v: num(m.rzs, 1) }) : T('why.sea.p'));
   return '';
 }
+const whyMore = (r, s) => (dryN(s) ? ' · ' + T('why.dry', { n: dryN(s) }) : '') + ((r.i.sido || s.sido) === '11' ? ' · ' + T('why.seoul') : ['26', '28'].includes(String(r.i.sido || s.sido)) ? ' · ' + T('why.nols') : '');
 function leanFlag(s, cls = 'ty-flag lean') { return s.lean ? `<span class="${cls}" title="${esc(D(s.lean.deg === '근접' ? 'basis.lean' : 'basis.faint'))}">${T(s.lean.deg === '근접' ? 'd.lean' : 'd.faint')} ${Math.round(s.lean.r * 100)}%</span>` : ''; }
 /* 방법 보기 상자 — 기준 사양 대비 이 사양에서의 타입 */
 function specHtml(r) {
@@ -174,27 +180,54 @@ function specHtml(r) {
 /* 국가 지원 문턱 상자 — "피해 X억부터 국고지원" + 선포 기준. 심사·판정 아님(규정상 규칙). */
 function thrHtml(r) {
   const t = r.t; if (!TR || !t) return '';
-  const rule = TR.meta.rule || {};
+  const rule = L === 'en' ? RULE_EN : (TR.meta.rule || {});
   if (t.band == null) {
     const why = t.fi_missing === 'gu' ? T('thr.na.gu') : t.fi_missing === 'jeju' ? T('thr.na.jeju') : T('thr.na');
-    return `<div class="thr na"><div class="k">${T('thr.k')}</div><div class="v"><span class="big">${T('thr.range', { a: won(TR.meta.bands[0].sub), b: won(TR.meta.bands[4].sub) })}</span></div><div class="d">${esc(why)}</div></div>`;
+    return `<div class="thr na"><div class="k">${T('thr.k')}</div><div class="v"><span class="big">${T('thr.range', { a: won(TR.meta.bands[0].sub), b: won(TR.meta.bands[4].sub) })}</span></div><div class="d">${esc(why)}<br><small>${T('thr.below')}</small></div>${stairHtml(t)}</div>`;
   }
   const b = TR.meta.bands[t.band], unit = t.fi_unit === 'parent' ? ` · ${T('thr.unit.parent', { p: esc(t.parent || '') })}` : '';
   return `<div class="thr" style="--tc:${THR_COL[t.band]}"><div class="k">${T('thr.k')}</div>
     <div class="v"><span class="big">${T('thr.sub', { v: won(b.sub) })}</span><span class="ty-chip ty-t sm">${T('thr.fi', { v: t.fi3.toFixed(3), y: t.fi_years || '' })} · ${T('thr.b' + t.band)}</span></div>
-    <div class="d">${T('thr.decl', { v: won(b.decl), e: won(b.emd) })}${unit}<br><small>${esc(rule.sub || '')}</small></div></div>`;
+    <div class="d">${T('thr.decl', { v: won(b.decl), e: won(b.emd) })}${unit}<br><small>${esc(rule.sub || '')}</small><br><small>${T('thr.below')}</small></div>${stairHtml(t)}</div>`;
+}
+/* 문턱 계단 — 재정력 구간 다섯 칸과 이 지역의 자리. 금액은 규정 제5조① 그대로(TR.meta.bands), 칸 너비는 같게 그린다. */
+function stairHtml(t) {
+  const B = TR.meta.bands, hi = B[B.length - 1].sub, W = 56, G = 4, base = 70, sep = L === 'en' ? '–' : '~';
+  const top = i => base - B[i].sub / hi * 52;
+  const steps = B.map((b, i) => { const x = 4 + i * (W + G), on = t.band === i; return `<rect class="st${on ? ' on' : ''}" x="${x}" y="${top(i).toFixed(1)}" width="${W}" height="${(base - top(i)).toFixed(1)}" rx="3" fill="${THR_COL[i]}" style="animation-delay:${i * 70}ms"/><text class="sv${on ? ' on' : ''}" x="${x + W / 2}" y="${(top(i) - 4).toFixed(1)}">${won(b.sub)}</text><text class="sl" x="${x + W / 2}" y="82">${b.hi == null ? b.lo + '+' : (b.lo ? b.lo + sep + b.hi : '<' + b.hi)}</text>`; }).join('');
+  let dot = '';
+  if (t.band != null && t.fi3 != null) { const b = B[t.band], f = Math.max(0, Math.min(1, (t.fi3 - b.lo) / ((b.hi ?? b.lo + .4) - b.lo))), cx = 4 + t.band * (W + G) + 7 + f * (W - 14); dot = `<circle class="sd" cx="${cx.toFixed(1)}" cy="${top(t.band).toFixed(1)}" r="4.5"><title>${T('thr.fi', { v: t.fi3.toFixed(3), y: t.fi_years || '' })}</title></circle>`; }
+  const cap = T(dot ? 'thr.stair' : 'thr.stair.na');
+  return `<svg class="stair" viewBox="0 0 304 86" role="img" aria-label="${esc(cap)}">${steps}${dot}</svg><div class="vizcap">${cap}</div>`;
+}
+/* 기록 연표 — 재해연보에 인쇄된 국고지원·선포를 해마다 한 줄에. 원 크기 = 피해액(넓이 비례), 마름모 = 선포. 예측 아님. */
+/* 연표 원: 넓이 ∝ 피해액, 전국 최대 사건이 반지름 14 */ const DMG_MAX = Math.max(1, ...Object.values(TR.sgg).flatMap(v => ((v.records || {}).subsidy || []).map(x => x.dmg_k || 0)));
+/* 선포 행(읍면동마다 한 행)을 사건으로 묶는다: 같은 해·같은 재난 = 한 건. whole = 시군구 전체 선포가 있음 */
+function declEvents(dec) {
+  const m = new Map();
+  dec.forEach(x => { const k = x.y + '|' + x.ev, e = m.get(k) || { y: x.y, ev: x.ev, whole: false, emd: [] }; if (x.emd) e.emd.push(x.emd); else e.whole = true; m.set(k, e); });
+  return [...m.values()];
+}
+function recTimeline(sub, dec) {
+  if (!sub.length && !dec.length) return '';
+  const Y0 = 2012, Y1 = 2024, X = y => 14 + (y - Y0) * (276 / (Y1 - Y0)), per = {};
+  const ticks = Array.from({ length: Y1 - Y0 + 1 }, (_, i) => Y0 + i).map(y => `<line class="tk" x1="${X(y).toFixed(1)}" x2="${X(y).toFixed(1)}" y1="31" y2="${y % 4 ? 34 : 37}"/>${y % 4 ? '' : `<text class="sl" x="${X(y).toFixed(1)}" y="47">${y}</text>`}`).join('');
+  const last = {};
+  const dots = sub.filter(x => x.y >= Y0 && x.y <= Y1).map(x => { const r = Math.max(2, 14 * Math.sqrt((x.dmg_k || 0) / DMG_MAX)), p = last[x.y], cx = p ? p.cx + p.r + r + 1 : X(x.y); last[x.y] = { cx, r }; return `<circle class="ev" cx="${cx.toFixed(1)}" cy="${(31 - r - 1).toFixed(1)}" r="${r.toFixed(1)}" style="animation-delay:${(x.y - Y0) * 60}ms"><title>${x.y} ${esc(evName(x.ev))} ${wonK(x.dmg_k)}</title></circle>`; }).join('');
+  const nth = {};
+  const dia = declEvents(dec).filter(e => e.y >= Y0 && e.y <= Y1).map(e => { const k = nth[e.y] = (nth[e.y] || 0) + 1, x = X(e.y) + (k - 1) * 9; return `<path class="dc${e.whole ? '' : ' e'}" d="M${x.toFixed(1)} 50l4 4-4 4-4-4z" style="animation-delay:${(e.y - Y0) * 60 + 200}ms"><title>${e.y} ${esc(evName(e.ev))}${e.emd.length ? ' (' + esc(e.emd.join(', ')) + ')' : ''}</title></path>`; }).join('');
+  return `<svg class="tl" viewBox="0 0 304 60" role="img" aria-label="${esc(T('rec.tl'))}"><line class="ax" x1="8" x2="296" y1="31" y2="31"/>${ticks}${dots}${dia}</svg><div class="vizcap">${T('rec.tl')}</div>`;
 }
 /* 기록된 결과 — 재해연보에 인쇄된 사실만. 예측 아님. */
 function recHtml(r) {
   const t = r.t; if (!TR || !t) return '';
-  const R = t.records || {}, sub = R.subsidy || [], dec = R.decl || [], w = R.woosim;
+  const R = t.records || {}, sub = R.subsidy || [], dec = R.decl || [];
   const unit = t.rec_unit === 'parent' ? `<small class="muted">${T('rec.unit.parent', { p: esc(t.parent || '') })}</small>` : '';
   const li = (arr, f) => arr.map(f).join(' · ');
-  const subS = sub.length ? `<div class="it has"><b>${T('rec.sub', { n: sub.length })}</b><small>${li(sub, x => `${x.y} ${esc(x.ev)} ${wonK(x.dmg_k)}`)}</small></div>` : `<div class="it"><b>${T('rec.sub', { n: 0 })}</b></div>`;
-  const nS = dec.filter(x => !x.emd).length, nE = dec.length - nS;
-  const decS = dec.length ? `<div class="it has"><b>${T('rec.decl', { n: dec.length })}</b><small>${nE ? T('rec.decl.mix', { s: nS, e: nE }) + ' · ' : ''}${li(dec, x => `${x.y} ${esc(x.ev)}${x.emd ? ` (${esc(x.emd)})` : ''}`)}</small></div>` : `<div class="it"><b>${T('rec.decl', { n: 0 })}</b></div>`;
-  const wooS = w && w.n ? `<div class="it has"><b>${T('rec.woo', { n: w.n, v: wonK(w.dmg_k) })}</b><small>${Object.entries(w.years || {}).filter(([, [n]]) => n > 0).map(([y, [n, d]]) => `${y}: ${n}${T('rec.cnt')} ${wonK(d)}`).join(' · ')}</small></div>` : `<div class="it"><b>${T('rec.woo.none')}</b></div>`;
-  return `<h3>${T('rec')} <small>${T('rec.s')}</small></h3>${unit}<div class="rec">${subS}${decS}${wooS}</div>`;
+  const subS = sub.length ? `<div class="it has"><b>${T('rec.sub', { n: sub.length })}</b><small>${li(sub, x => `${x.y} ${esc(evName(x.ev))} ${wonK(x.dmg_k)}`)}</small></div>` : `<div class="it"><b>${T('rec.sub', { n: 0 })}</b></div>`;
+  const ev = declEvents(dec), nS = ev.filter(e => e.whole).length, nE = ev.length - nS;
+  const decS = ev.length ? `<div class="it has"><b>${T('rec.decl', { n: ev.length })}</b><small>${nE ? T('rec.decl.mix', { s: nS, e: nE }) + ' · ' : ''}${li(ev, e => `${e.y} ${esc(evName(e.ev))}${e.whole || !e.emd.length ? '' : ` (${esc(e.emd.join('·'))})`}`)}</small></div>` : `<div class="it"><b>${T('rec.decl', { n: 0 })}</b></div>`;
+  return `<h3>${T('rec')} <small>${T('rec.s')}</small></h3>${unit}${recTimeline(sub, dec)}<div class="rec">${subS}${decS}</div><small class="muted">${T('rec.note')}</small>`;
 }
 /* 대피 접근 층(docs/53·55 A4): 칸 단위 보행망 계산을 인구 가중으로 모은 값. 길 안내·예측 아님. 구를 둔 시는 시 전체(보고 단위 227) 값을 함께. */
 function accHtml(r) {
@@ -212,7 +245,7 @@ const peerKey = s => `${s.primary}|${s.lean ? s.lean.deg : ''}|${s.kind || ''}`;
 const degTxt = d => L === 'en' ? (d === '근접' ? 'near' : 'faint') : d;
 function peerHtml(r) {
   const k = peerKey(r.s), ps = rows.filter(x => x.code !== r.code && peerKey(x.s) === k).sort((a, b) => nm(a).localeCompare(nm(b), L === 'en' ? 'en' : 'ko'));
-  const sub = T('peer.s', { t: esc(tn(r.s.primary) + (r.s.lean ? ` (${degTxt(r.s.lean.deg)})` : '')), k: esc(r.s.kind || '') });
+  const sub = T('peer.s', { t: esc(tn(r.s.primary) + (r.s.lean ? ` (${degTxt(r.s.lean.deg)})` : '')), k: esc(KD(r.s.kind || '')) });
   if (!ps.length) return `<h3>${T('peer')} <small>${sub}</small></h3><div class="inst-sum">${T('peer.none')}</div>`;
   return `<details class="peers"${ps.length <= 12 ? ' open' : ''}><summary>${T('peer')} <small>${sub} · ${ps.length}</small></summary><div class="pl">${ps.map(x => `<button type="button" data-c="${x.code}">${esc(nm(x))}<small>${esc(sidoNm(x))}</small></button>`).join('')}</div><p class="fine">${T('peer.note')}</p></details>`;
 }
@@ -222,22 +255,35 @@ const dlMail = () => `mailto:${DL_TO}?subject=${encodeURIComponent(`[AidPage Atl
 /* 막대 근거 한 줄(docs/61, 10-14): 공인 기준이 시군구 값에 바로 맞는 지표는 기준과 해당 여부, 법이 '지정·기록'만 정한 지표는 그 사실,
    기준이 없는 지표는 "공인 기준 없음 · 전국 값"을 쓴다. 출처는 짧게, 자세한 조문은 방법 보기/docs/61. */
 const NAT = Ty.meta.nat || {};   // 전국 합산 비교값 — build_types.py가 같은 자료로 계산(meta.nat)
+const CVF = (Ty.meta.coverage || {}).flood || {};   // 받아 둔 침수 기록의 범위(build_types.py COVERAGE)
+const FY = () => L === 'en' ? (CVF.years || '').replace('~', '–') : (CVF.years || '');
+const NOLS = s => ((Ty.meta.coverage || {}).landslide?.no_data_sido || []).includes(String(s.sido));   // 산사태 기록 자료에 지점이 없는 시도
 function refOf(k, m, s) {
   const pc = v => (v * 100).toFixed(1) + '%', en = L === 'en';
   switch (k) {
-    case 'flood_r': return m.flood_r > 0 ? { t: en ? 'Flood traces on record <small>(Natural Disaster Countermeasures Act art. 21)</small>' : '침수흔적 기록 있음 <small>(자연재해대책법 제21조 침수흔적도)</small>', hit: 1 } : { t: en ? 'No flood trace on record — not the same as safe' : '침수흔적 기록 없음 — 안전하다는 뜻은 아님' };
-    case 'ls_r': { const n = en ? ' · official hazard ratings score each slope on site, so no threshold for a municipal share' : ' · 법정 위험 판정은 사면마다 현장 점수라 시군구 비율 문턱은 없음'; return m.ls_r > 0 ? { t: (en ? 'Landslide on record' : '산사태 발생 기록 있음') + `<small>${n}</small>`, hit: 1 } : { t: (en ? 'No landslide on record — not the same as safe' : '산사태 발생 기록 없음 — 안전하다는 뜻은 아님') + `<small>${n}</small>` }; }
-    case 'slope': return { t: en ? 'Statutory steep slope (34°+) is defined per slope face, not comparable to an average' : '법정 급경사지(34° 이상)는 비탈면 하나 기준이라 평균과 견주지 않음 <small>(급경사지법 시행령 제2조)</small>' };
-    case 'rzf': { const n = (m.rz_flood || 0); return n ? { t: en ? `${n} designated flood-risk improvement zone(s) <small>(Natural Disaster Countermeasures Act art. 12; designated for recorded or expected damage; no density threshold)</small>` : `법정 침수위험지구 <b>${n}곳</b> 지정 <small>(자연재해대책법 제12조 · 기록 또는 예상 위험으로 지정, 밀도 문턱 없음)</small>`, hit: 1 } : { t: en ? 'No designated flood-risk zone' : '법정 침수위험지구 지정 없음' }; }
-    case 'e65': { const v = m.e65; if (v == null) return null; const lv = v >= .2 ? (en ? 'super-aged (20%+)' : '초고령화사회(20% 이상)') : v >= .14 ? (en ? 'aged (14–20%)' : '고령사회(14~20%)') : (en ? 'ageing (7–14%)' : '고령화사회(7~14%)');
-      return { t: (en ? 'Reference: ' : '기준: ') + `<b>${lv}</b> <small>(${en ? 'Statistics Korea SGIS; only 7% is the UN 1956 line' : '통계청 고령화 단계 기준 · UN 기준은 7%만'})</small>`, hit: v >= .2 }; }
-    case 'foreign_r': { const v = m.foreign_r; if (v == null) return null; const cnt = Math.round(v * (m.pop || 0)), hit = v >= .05 || cnt >= 10000;
-      return { t: (hit ? (en ? '<b>Meets</b> ' : '<b>해당</b> ') : (en ? 'Below ' : '미해당 ')) + (en ? 'the MOIS foreign-resident concentration area line (10,000+ or 5%+)' : '외국인주민 집중거주지역 기준(1만 명 이상 또는 5% 이상)') + ` <small>(${en ? 'MOIS 2025; includes naturalised citizens and their children' : '행정안전부 2025 · 귀화자·자녀 포함'})</small>`, hit }; }
-    case 'dens': return { t: en ? 'OECD/EU urban centre is 1,500+/km² on a 1 km² grid — average shown for reference' : '참고: OECD·EU 도시 중심 1,500명/km²+는 1 km² 격자 기준(평균과 단위 다름) <small>(Eurostat 2021)</small>' };
+    case 'flood_r': { const seoul = s.sido === '11', cv = (Ty.meta.coverage || {}).flood || {}, part = cv.total ? `${num(cv.got)}/${num(cv.total)}` : '';
+      const src = seoul ? (en ? 'Seoul flood-trace maps 2010–2025' : '서울시 침수흔적도 2010~2025년') : (en ? `national flood-trace maps, ${part} records collected so far${cv.years ? ', ' + FY() : ''}` : `행안부 침수흔적도 전국판 ${part}건${cv.years ? `(${cv.years}년)` : ''}만 받은 상태`);
+      return m.flood_r > 0 ? { t: (en ? 'Flood traces on record' : '침수흔적 기록 있음') + ` <small>(${en ? 'Natural Disaster Countermeasures Act art. 21②' : '자연재해대책법 제21조②'} · ${src})</small>`, hit: 1 }
+        : { t: (en ? 'No flood trace in the data collected — not the same as safe' : '받은 자료에 침수흔적 기록 없음 — 안전하다는 뜻은 아님') + ` <small>(${src})</small>` }; }
+    case 'ls_r': { const n = en ? ' · statutory designations score each slope on site; there is no threshold for a municipal share' : ' · 법정 판정(산사태취약지역, 급경사지 붕괴위험지역)은 비탈면마다 현장에서 정함. 시군구 비율 기준은 없음';
+      if (NOLS(s)) return { t: en ? 'No landslide data — this source has no points for Seoul, Busan or Incheon' : '산사태 기록 자료 없음 — 이 자료에는 서울·부산·인천 지점이 없음' };
+      return m.ls_r > 0 ? { t: (en ? 'Landslide on record, 2020–2023' : '2020~2023년 산사태 발생 기록 있음') + `<small>${n}</small>`, hit: 1 } : { t: (en ? 'No landslide on record for 2020–2023 — earlier events are not in this source, and this is not the same as safe' : '2020~2023년 산사태 발생 기록 없음 — 그 전 기록은 이 자료에 없고, 안전하다는 뜻도 아님') + `<small>${n}</small>` }; }
+    case 'slope': return { t: en ? 'A statutory steep slope is defined per slope face (34° or steeper, with height and length conditions), so it is not comparable to a municipal average' : '법정 급경사지는 비탈면 하나에 대한 기준(경사 34° 이상, 높이·길이 요건 포함)이라 시군구 평균과 견주지 않음 <small>(급경사지법 시행령 제2조)</small>' };
+    case 'rzf': case 'rzc': { const c = k === 'rzf' ? '001' : '002', n = (m.rz_t || {})[c] || 0, rl = (m.rz_rel || {})[c] || 0, zk = k === 'rzf' ? (en ? 'flood-risk' : '침수위험지구') : (en ? 'collapse-risk' : '붕괴위험지구');
+      if (n) return { t: en ? `${n} ${zk} improvement zone(s) currently designated <small>(Natural Disaster Countermeasures Act art. 12${rl ? `; ${rl} earlier zone(s) released after works` : ''})</small>` : `${zk} 현재 <b>${n}곳</b> 지정 <small>(자연재해대책법 제12조 자연재해위험개선지구${rl ? ` · 과거 지정 ${rl}곳은 정비 뒤 해제` : ''})</small>`, hit: 1 };
+      return { t: en ? `No ${zk} zone currently designated${rl ? ` <small>(${rl} earlier zone(s) released after works)</small>` : ''}` : `현재 지정된 ${zk} 없음${rl ? ` <small>(과거 지정 ${rl}곳은 정비가 끝나 해제)</small>` : ''}` }; }
+    case 'e65': { const v = m.e65; if (v == null) return null; const lv = v >= .2 ? (en ? 'super-aged (20%+)' : '초고령사회(20% 이상)') : v >= .14 ? (en ? 'aged (14–20%)' : '고령사회(14~20%)') : (en ? 'ageing (under 14%)' : '고령화사회(14% 미만)');
+      return { t: (en ? 'Reference: ' : '기준: ') + `<b>${lv}</b> <small>(${en ? 'the 14% and 20% bands are the ones the Basic Pension Act Enforcement Decree, annex 2, uses for a municipality’s share of residents aged 65+' : '14%·20% 구간은 기초연금법 시행령 별표 2가 지방자치단체 노인인구 비율에 쓰는 구분'})</small>`, hit: v >= .2 }; }
+    case 'foreign_r': { if (m.foreign_r == null) return null; const hit = m.foreign_conc;
+      if (hit == null) return { t: en ? 'Reference: MOIS counts a district as a foreign-resident concentration area at 10,000+ or 5%+ of population' : '참고: 행정안전부 외국인주민 집중거주지역 기준은 1만 명 이상 또는 인구의 5% 이상' };
+      const cw = s.social_city ? (en ? 'as a whole city, ' : `${s.social_city} 전체로 `) : '', cn = s.social_city ? (en ? 'the official count takes a multi-district city as one unit; ' : '공식 집계는 통합시를 시 하나로 셈 · ') : '';   // 통합시의 구는 시 전체로 판정(build_vuln.py)
+      return { t: (hit ? (en ? `<b>Meets</b> ${cw}` : `<b>${cw}해당</b> `) : (en ? `Below ${cw}` : `${cw}미해당 `)) + (en ? 'the MOIS foreign-resident concentration area line (10,000+ or 5%+ of population)' : '외국인주민 집중거주지역 기준(1만 명 이상 또는 인구의 5% 이상)') + ` <small>(${cn}${en ? 'MOIS statistics as of 2024-11-01; includes naturalised citizens and their children' : '행정안전부 2024-11-01 기준 통계 · 귀화자와 그 자녀 포함'})</small>`, hit }; }
+    case 'dens': return { t: en ? 'Reference: a Degree of Urbanisation urban centre is a cluster of contiguous 1 km² grid cells with 1,500+ inhabitants per km² and 50,000+ inhabitants in total; it is not comparable with a district-wide average <small>(endorsed by the UN Statistical Commission 2020; Eurostat et al. 2021)</small>' : '참고: 도시화 정도(DEGURBA)의 도시 중심은 1 km² 격자에서 1,500명/km² 이상인 칸이 이어지고 그 인구 합이 5만 명 이상인 곳입니다. 시·군·구 평균 밀도와는 단위가 다릅니다 <small>(UN 통계위원회 2020 승인 · Eurostat 외 2021)</small>' };
     default: if (NAT[k] == null || m[k] == null) return null;
       { const x = m[k] / NAT[k], xr = x >= 0.95 && x <= 1.05 ? (en ? 'about the same as' : '비슷') : (en ? `${x.toFixed(1)}× ` : `의 ${x.toFixed(1)}배`);
         const nat = k === 'traffic_r' ? num(NAT[k], 1) + (en ? '/100k' : '명/10만') : pc(NAT[k]);
-        const tail = k === 'traffic_r' ? (en ? ' <small>(serious = ≥3 weeks of treatment; differs from the international MAIS3+ definition)</small>' : ' <small>(중상 = 3주 이상 치료 진단 · 국제 기준과 다름)</small>') : '';
+        const city = k === 'traffic_r' && s.social_city ? (en ? 'city-wide figure · ' : `${s.social_city} 전체 값 · `) : '';
+        const tail = k === 'traffic_r' ? (en ? ` <small>(${city}2025 only · counted where the crash happened · serious = first diagnosis of ≥3 weeks of treatment, Traffic Safety Act Enforcement Decree annex 3-2; differs from the international MAIS3+ definition)</small>` : ` <small>(${city}2025년 한 해 · 사고가 난 곳 기준 · 중상 = 최초 진단 3주 이상 치료, 교통안전법 시행령 별표 3의2 · 국제 기준과 다름)</small>`) : '';
         return { t: en ? `No official threshold · ${xr.startsWith('about') ? xr + ' the national ' + nat : xr + 'the national ' + nat} (same data)${tail}` : `공인 기준 없음 · 전국 ${nat}${xr === '비슷' ? (k === 'traffic_r' ? '과 비슷' : '와 비슷') : xr}(같은 자료)${tail}` }; }
   }
 }
@@ -255,21 +301,21 @@ function card(r) {
     <div class="sp-r">
       <div class="eyebrow"><span>${esc(sidoNm(r))}</span><span>${esc(upperNm(s))}</span><span>${esc(Ty.meta.version)}</span></div>
       <h2>${esc(nm(r))}<small>${esc(L === 'en' ? (r.i.name || '') : (r.i.name_en || ''))}</small></h2>
-      <div class="sp-lab">${esc(s.label || '')}</div>
+      <div class="sp-lab">${esc(labTxt(s.label || ''))}</div>
       ${specHtml(r)}
       <div class="types">
-        <div class="tybox ${s.lean ? 'lean' : ''}" style="--tc:${tc}"><div class="k">${T('b.nat')}</div><div class="v"><span class="big"><i>${ICON[s.primary]}</i>${tn(s.primary)}</span>${leanFlag(s)}${s.bold ? `<span class="ty-flag bold" title="${esc(T('b.bold.t'))}">${T('b.bold')}</span>` : ''}${s.basis === 'zone' ? `<span class="ty-flag basis" title="${esc(D('basis.zone'))}">${T('b.zone')}</span>` : ''}${s.complex ? `<span class="ty-flag" title="${esc(D('complex'))}">${T('b.complex')}</span>` : ''}${s.edge && s.edge.length ? `<span class="ty-flag edge" title="${esc(T('b.edge.t', { l: s.edge.map(tn).join(', ') }))}">${T('b.edge', { n: s.edge.length })}</span>` : ''}</div><div class="d">${primaryWhy(s)}</div>${hz}</div>
-        <div class="tybox" style="--tc:${s.social ? COL[s.social] : COL.none}"><div class="k">${T('b.soc')}</div><div class="v ${s.social ? '' : 'none'}"><span class="big">${s.social ? `<i>${ICON[s.social]}</i>${tn(s.social)}` : T('b.none')}</span></div><div class="d">${s.social ? T('why.soc', { v: num(m.traffic_r), k: s.kind, t: num(s.social_q?.traffic_r) }) : T('why.soc.no', { v: num(m.traffic_r), k: s.kind, t: num(s.social_q?.traffic_r) })}</div></div>
+        <div class="tybox ${s.lean ? 'lean' : ''}" style="--tc:${tc}"><div class="k">${T('b.nat')}</div><div class="v"><span class="big"><i>${ICON[s.primary]}</i>${tn(s.primary)}</span>${leanFlag(s)}${s.bold ? `<span class="ty-flag bold" title="${esc(T('b.bold.t'))}">${T('b.bold')}</span>` : ''}${s.basis === 'zone' ? `<span class="ty-flag basis" title="${esc(D('basis.zone'))}">${T('b.zone')}</span>` : ''}${s.complex ? `<span class="ty-flag" title="${esc(D('complex'))}">${T('b.complex')}</span>` : ''}${dryN(s) ? `<span class="ty-flag tag" title="${esc(T('b.dry.t', { n: dryN(s) }))}">${ICON['마름']} ${tn('마름')}</span>` : ''}${s.edge && s.edge.length ? `<span class="ty-flag edge" title="${esc(T('b.edge.t', { l: s.edge.map(tn).join(', ') }))}">${T('b.edge', { n: s.edge.length })}</span>` : ''}</div><div class="d">${primaryWhy(s)}${whyMore(r, s)}</div>${hz}</div>
+        <div class="tybox" style="--tc:${s.social ? COL[s.social] : COL.none}"><div class="k">${T('b.soc')}</div><div class="v ${s.social ? '' : 'none'}"><span class="big">${s.social ? `<i>${ICON[s.social]}</i>${tn(s.social)}` : T('b.none')}</span></div><div class="d">${s.social ? T('why.soc', { v: num(m.traffic_r), k: KD(s.social_kind || s.kind), t: num(s.social_q?.traffic_r) }) : T('why.soc.no', { v: num(m.traffic_r), k: KD(s.social_kind || s.kind), t: num(s.social_q?.traffic_r) })}</div></div>
       </div>
       <div class="traits"><div class="k">${T('tr.k')}</div>${traits}</div>
       ${thrHtml(r)}
       <h3>${T('why')} <small>${T('why.s')}</small></h3>
       <div class="dxbars">
         <div class="grp">${T('g.nat')}</div>
-        ${bar(T('m.flood'), m.flood_r, TH.flood_r, pct, rb('flood_r', m, s))}${bar(T('m.ls'), m.ls_r, TH.ls_r, pct, rb('ls_r', m, s))}${bar(T('m.slope'), m.slope, TH.slope80, v => v == null ? '—' : num(v, 1) + '°', { tl: T('p20'), ...rb('slope', m, s) })}${bar(T('m.rzf'), m.rzf, TH.rzf, v => v == null ? '—' : num(v, 1) + '/100km²', rb('rzf', m, s))}
+        ${bar(T('m.flood'), m.flood_r, TH.flood_r, pct, rb('flood_r', m, s))}${bar(T('m.ls'), NOLS(s) ? null : m.ls_r, TH.ls_r, pct, rb('ls_r', m, s))}${bar(T('m.slope'), m.slope, TH.slope, v => v == null ? '—' : num(v, 1) + '°', rb('slope', m, s))}${bar(T('m.rzf'), m.rzf, TH.rzf, v => v == null ? '—' : num(v, 2) + '/100km²', rb('rzf', m, s))}${bar(T('m.rzc'), m.rzc, TH.rzc_pos, v => v == null ? '—' : num(v, 2) + '/100km²', { ...rb('rzc', m, s), tl: T('p25.pos') })}
         <div class="grp">${T('g.ppl')}</div>
-        ${bar(T('m.e65'), m.e65, TH.e65, pct, rb('e65', m, s))}${bar(T('m.ealone'), m.ealone, TH.ealone, pct, rb('ealone', m, s))}${bar(T('m.single'), m.single, TH.single80, pct, { tl: T('p20'), ...rb('single', m, s) })}${bar(T('m.dens'), m.dens, TH.dens, v => v == null ? '—' : num(v) + '/km²', rb('dens', m, s))}${bar(T('m.foreign'), m.foreign_r, TH.foreign_r, pct, rb('foreign_r', m, s))}${bar(T('m.dis'), m.disabled_r, TH.disabled_r, pct, rb('disabled_r', m, s))}${bar(T('m.basic'), m.basic_r, TH.basic_r, pct, rb('basic_r', m, s))}
-        <div class="grp">${T('g.soc', { k: esc(s.kind) })}</div>
+        ${bar(T('m.e65'), m.e65, TH.e65, pct, rb('e65', m, s))}${bar(T('m.ealone'), m.ealone, TH.ealone, pct, rb('ealone', m, s))}${bar(T('m.single'), m.single, TH.single, pct, rb('single', m, s))}${bar(T('m.dens'), m.dens, TH.dens, v => v == null ? '—' : num(v) + '/km²', rb('dens', m, s))}${bar(T('m.foreign'), m.foreign_r, TH.foreign_r, pct, rb('foreign_r', m, s))}${bar(T('m.dis'), m.disabled_r, TH.disabled_r, pct, rb('disabled_r', m, s))}${bar(T('m.basic'), m.basic_r, TH.basic_r, pct, rb('basic_r', m, s))}
+        <div class="grp">${T('g.soc', { k: esc(KD(s.social_kind || s.kind)) })}</div>
         ${bar(T('m.traffic'), m.traffic_r, s.social_q?.traffic_r, v => num(v), rb('traffic_r', m, s))}<div class="bar na"><span class="l">${T('m.fire')}</span><span class="n">${T('wait')}</span><span class="t"><i></i></span></div>
       </div>
       <p class="refnote">${L === 'en' ? '"Top 25%" is a position in the national distribution, not a safety standard, and can shift when other places change. Each line under a bar cites the law, agency definition or national value it rests on; where none exists it says so.' : '"상위 25%"는 전국 분포 안의 위치일 뿐 안전 기준을 넘었다는 뜻이 아니며, 다른 지역 값이 바뀌면 달라질 수 있습니다. 막대 아래 줄은 법령·기관 정의·전국 값 중 근거가 있는 것을 밝히고, 없으면 없다고 씁니다.'}</p>
@@ -281,7 +327,7 @@ function card(r) {
       <div class="sp-nav" id="spNav"></div>
     </div>
   </article>
-  <div class="sp-foot">${T('foot', { p: num(m.pop), s: esc(Object.values(Ty.meta.sources || {}).slice(0, 3).join(' / ')) })}</div>`;
+  <div class="sp-foot">${T('foot', { p: num(m.pop), s: L === 'en' ? SRC_EN : esc(Object.values(Ty.meta.sources || {}).slice(0, 3).join(' / ')) })}</div>`;
 }
 let cur = null, curSido = null;
 function show(code, keep = false) {
@@ -333,6 +379,8 @@ function showCover(sc) {
     <div class="stat"><div><b>${c.rows.length}</b>${T('sgg')}</div>${sd ? `<div><b>${num(sd.pop)}</b>${T('pop')}</div>` : ''}<div><b>${c.rows.filter(r => seen.has(r.code)).length}/${c.rows.length}</b>${T('seenn')}</div></div>
     ${sd ? stack(sd.primary_pct, 'st.prim', primCol) + stack(sd.social_pct, 'st.soc', k => k === '—' ? COL.none : COL[k]) + stack(sd.secondary_pct, 'st.sec', secCol) : `<p class="fine">${T('nodist')}</p>`}
     <p class="fine" style="margin:12px 0 0">${T('cov.note')}</p>
+    ${sc !== '11' && CVF.by_sido ? `<p class="fine" style="margin:8px 0 0">${T('cov.flood', { got: num(CVF.got), total: num(CVF.total), fy: FY(), n: num(CVF.by_sido[sc] || 0) })}</p>` : ''}
+    ${sc === '11' ? `<p class="fine" style="margin:8px 0 0">${T('cov.seoul', { min: pct(Math.min(...c.rows.map(r => r.m.flood_r))), t: pct(TH.flood_r) })}</p>` : ['26', '28'].includes(sc) ? `<p class="fine" style="margin:8px 0 0">${T('cov.nols')}</p>` : ''}
     <div class="dxcards">${c.rows.map(r => `<button type="button" class="${isLean(r) ? 'lean' : ''}" data-c="${r.code}" style="--c:${COL[r.s.primary]}"><i></i>${ICON[r.s.primary]} ${esc(nm(r))}${r.s.social ? ' ' + ICON[r.s.social] : ''}</button>`).join('')}</div>
     ${SD && SD.meta && SD.meta.caveats && L === 'ko' ? `<div class="cav">${SD.meta.caveats.map(x => '· ' + esc(x)).join('<br>')}</div>` : ''}</div>`;
   $$('#book .dxcards button').forEach(b => b.addEventListener('click', () => show(b.dataset.c)));
@@ -360,7 +408,7 @@ async function exportCard(r) {
   x.font = FB('500 28px'); x.fillStyle = mute; const wrap = (txt, maxW) => { const out = []; let cur = ''; for (const ch of txt) { if (x.measureText(cur + ch).width > maxW) { out.push(cur); cur = ch; } else cur += ch; } if (cur) out.push(cur); return out; };
   for (const ln of wrap(primaryWhy(s), W - 160).slice(0, 3)) { x.fillText(ln, 80, y); y += 36; }
   y += 10; x.font = FB('500 30px'); x.fillStyle = ink; x.fillText(`${T('tr.k').split(' ·')[0]}: ${(s.traits || []).length ? s.traits.map(k => `${ICON[k]} ${tn(k)}`).join('  ') : '—'}`, 80, y); y += 50;
-  const rowsB = [[T('m.flood'), m.flood_r, TH.flood_r, pct], [T('m.ls'), m.ls_r, TH.ls_r, pct], [T('m.slope'), m.slope, TH.slope80, v => num(v, 1) + '°'], [T('m.e65'), m.e65, TH.e65, pct], [T('m.ealone'), m.ealone, TH.ealone, pct], [T('m.single'), m.single, TH.single80, pct], [T('m.dens'), m.dens, TH.dens, v => num(v) + '/km²'], [T('m.traffic'), m.traffic_r, s.social_q?.traffic_r, v => num(v)]];
+  const rowsB = [[T('m.flood'), m.flood_r, TH.flood_r, pct], [T('m.ls'), m.ls_r, TH.ls_r, pct], [T('m.slope'), m.slope, TH.slope, v => num(v, 1) + '°'], [T('m.e65'), m.e65, TH.e65, pct], [T('m.ealone'), m.ealone, TH.ealone, pct], [T('m.single'), m.single, TH.single, pct], [T('m.dens'), m.dens, TH.dens, v => num(v) + '/km²'], [T('m.traffic'), m.traffic_r, s.social_q?.traffic_r, v => num(v)]];
   x.font = MONO('22px'); x.fillStyle = mute; x.fillText(T('why') + ' · ' + T('why.s').split(' ·')[0], 80, y); y += 30;
   for (const [l, v, thr, f] of rowsB) {
     const over = v != null && thr != null && v >= thr; const w = v == null || !thr ? 0 : Math.min(v / (thr * 2), 1);
@@ -415,7 +463,7 @@ function paintMap() {
   if (map.getLayer('sgg-label')) map.setLayoutProperty('sgg-label', 'text-field', ['get', L === 'en' ? 'name_en' : 'name']);
   const vis = visible, cnt = fn => { const c = {}; vis.forEach(r => { const k = fn(r); if (k) c[k] = (c[k] || 0) + 1; }); return c; };
   let lg = '';
-  if (mode === 'prim') { const c = cnt(r => effLean(r) ? null : effP(r)), nl = vis.filter(effLean).length, nc = specKey() ? vis.filter(specChanged).length : 0; lg = ['물', '산', '바다', '마름'].map(k => `<span><i style="--c:${COL[k]}"></i>${ICON[k]} ${tn(k)}<span class="n">${c[k] || 0}</span></span>`).join('') + `<span><i class="lean" style="--c:${COL['산']}"></i>${T('lg.lean')}<span class="n">${nl}</span></span>` + (specKey() ? `<span>▲ ${T('lg.chg')} · ${esc(specLabel(specKey()))}<span class="n">${nc}</span></span>` : ''); }
+  if (mode === 'prim') { const c = cnt(r => effLean(r) ? null : effP(r)), nl = vis.filter(effLean).length, nc = specKey() ? vis.filter(specChanged).length : 0; lg = ['물', '산', '바다'].map(k => `<span><i style="--c:${COL[k]}"></i>${ICON[k]} ${tn(k)}<span class="n">${c[k] || 0}</span></span>`).join('') + `<span><i class="lean" style="--c:${COL['산']}"></i>${T('lg.lean')}<span class="n">${nl}</span></span>` + (specKey() ? `<span>▲ ${T('lg.chg')} · ${esc(specLabel(specKey()))}<span class="n">${nc}</span></span>` : ''); }
   else if (mode === 'soc') { const c = cnt(r => r.s.social || '—'); lg = `<span><i style="--c:${COL['교통']}"></i>🚗 ${tn('교통')}<span class="n">${c['교통'] || 0}</span></span><span><i style="--c:${COL.none}"></i>${T('b.none')}<span class="n">${c['—'] || 0}</span></span>`; }
   else if (mode === 'trait') { const n = modeArg ? vis.filter(r => (r.s.traits || []).includes(modeArg)).length : 0; lg = `<span><i style="--c:${COL.trait}"></i>${ICON[modeArg] || ''} ${modeArg ? tn(modeArg) : T('lg.pick.trait')}<span class="n">${n}</span></span><span><i style="--c:${COL.none}"></i>${T('b.none')}<span class="n">${vis.length - n}</span></span>`; }
   else if (mode === 'thr') { const c = cnt(thrKey); lg = ['0', '1', '2', '3', '4'].map(k => `<span><i style="--c:${THR_COL[+k]}"></i>${T('thr.b' + k)}<span class="n">${c[k] || 0}</span></span>`).join('') + `<span><i style="--c:${COL.none}"></i>${T('thr.na.s')}<span class="n">${c.na || 0}</span></span>`; }
@@ -449,9 +497,9 @@ function focusMap(code, quiet = false) {
 
 /* ── dict, rail, keys, lang, hash ── */
 function buildDict() {
-  $('#dictT').innerHTML = ['물', '산', '바다', '마름', '교통', '화재', ...TRAITS].map(k => `<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${COL[k] || COL.trait};margin-right:6px;vertical-align:-1px"></span>${ICON[k]} ${tn(k)}</td><td>${esc(D(k))}</td></tr>`).join('')
-    + `<tr><td>${T('d.lean')}</td><td>${esc(D('basis.lean'))}</td></tr><tr><td>${T('d.faint')}</td><td>${esc(D('basis.faint'))}</td></tr><tr><td>${T('d.bold')}</td><td>${T('d.bold.d')}</td></tr><tr><td>${T('d.zone')}</td><td>${esc(D('basis.zone'))}</td></tr><tr><td>${T('d.complex')}</td><td>${esc(D('complex'))}</td></tr><tr><td>${T('d.edge')}</td><td>${esc(D('edge'))}</td></tr>`;
-  $('#dictFoot').innerHTML = T('dict.foot');
+  $('#dictT').innerHTML = ['물', '산', '바다', '교통', '화재', ...TRAITS].map(k => `<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${COL[k] || COL.trait};margin-right:6px;vertical-align:-1px"></span>${ICON[k]} ${tn(k)}</td><td>${esc(D(k))}</td></tr>`).join('')
+    + `<tr><td>${T('d.lean')}</td><td>${esc(D('basis.lean'))}</td></tr><tr><td>${T('d.faint')}</td><td>${esc(D('basis.faint'))}</td></tr><tr><td>${T('d.bold')}</td><td>${T('d.bold.d')}</td></tr><tr><td>${T('d.zone')}</td><td>${esc(D('basis.zone'))}</td></tr><tr><td>${T('d.complex')}</td><td>${esc(D('complex'))}</td></tr><tr><td>${ICON['마름']} ${tn('마름')}</td><td>${T('d.dry.d')}</td></tr><tr><td>${T('d.edge')}</td><td>${esc(D('edge'))}</td></tr>`;
+  $('#dictFoot').innerHTML = T('dict.foot', { got: num(CVF.got), total: num(CVF.total), fy: FY(), w: rows.filter(r => (r.s.hazards || []).includes('물')).length, mt: rows.filter(r => (r.s.hazards || []).includes('산')).length });
 }
 $('#unitBtn').addEventListener('click', () => { $('#unitBody').innerHTML = T('unit.body'); $('#unitDlg').showModal(); }); $('#unitX').addEventListener('click', () => $('#unitDlg').close());
 $('#dictBtn').addEventListener('click', () => $('#dict').showModal()); $('#dictX').addEventListener('click', () => $('#dict').close());
@@ -472,7 +520,7 @@ function applySpec() {
   $$('#toc li').forEach(li => { const r = byCode[li.dataset.c]; li.classList.toggle('chg', !!r && specChanged(r)); });
   applyFilters(); if (cur) show(cur, true); if (map) paintMap();
 }
-const specLabel = k => L === 'en' ? ({ p70: 'p70/p75', p75: 'p75/p80 (baseline)', p80: 'p80/p85', p7575: 'p75/p75 (slope & single-person p75)', u230: '230 units (13 multi-district cities merged)', u227: '227 units (reporting unit: 230 minus Sejong and Jeju’s 2 administrative cities)' })[k] : (SP && SP.meta.specs[k]) || k;
+const specLabel = k => L === 'en' ? ({ p70: 'p70', p75: 'p75 (baseline)', p80: 'p80', u230: '230 units (13 multi-district cities merged)', u227: '227 units (reporting unit: 230 minus Sejong and Jeju’s 2 administrative cities)' })[k] : (SP && SP.meta.specs[k]) || k;
 $('#specQ').addEventListener('change', e => { spec.q = e.target.value; applySpec(); });
 $('#specU').addEventListener('change', e => { spec.u = e.target.value; applySpec(); });
 function rebuild() {

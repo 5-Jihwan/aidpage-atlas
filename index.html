@@ -8,9 +8,9 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%231a5fc4'/%3E%3Cg transform='translate(72 72) scale(0.7200)'%3E%3Cpath d='M256 40 96 104v152c0 108 68 176 160 216 92-40 160-108 160-216V104z' fill='%23fff'/%3E%3Ccircle cx='256' cy='176' r='30' fill='%231a5fc4'/%3E%3Crect x='228' y='228' width='56' height='150' rx='16' fill='%231a5fc4'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
-<link rel="stylesheet" href="css/style.css?v=20261015a">
-<link rel="stylesheet" href="css/style_more.css?v=20261015a">
-<link rel="stylesheet" href="css/style_fx.css?v=20261015a">
+<link rel="stylesheet" href="css/style.css?v=20261229b">
+<link rel="stylesheet" href="css/style_more.css?v=20261229b">
+<link rel="stylesheet" href="css/style_fx.css?v=20261229b">
 <style>
   :root{--c-물:#2a67cf;--c-산:#66872a;--c-바다:#0f95a8;--c-마름:#c47f22;--c-none:#e3e8f0;--c-교통:#c2447e;--c-trait:#9a7328;--c-inst:#0f4a9e;--rail-w:300px;--top-h:56px}
   html,body{height:100%}
@@ -76,7 +76,7 @@
   .tybox .v{display:flex;align-items:center;gap:8px;flex-wrap:wrap} .tybox .v .big{font-family:var(--display);font-size:1.35rem;color:var(--ink)} .tybox .v .big i{font-style:normal;margin-right:4px}
   .tybox .d{font-size:.78rem;color:var(--mute);margin-top:4px;line-height:1.45}
   .tybox .none .big{color:var(--mute);font-weight:500}
-  .ty-flag.basis{background:#e8effb;color:#0f4a9e} .ty-flag.edge{background:#fff3cd;color:#8a6d00} .ty-flag.bold{background:#14202e;color:#fff} .ty-flag.lean{background:#fff;color:#566577;border:1px dashed #c9d2e0}
+  .ty-flag.basis{background:#e8effb;color:#0f4a9e} .ty-flag.edge{background:#fff3cd;color:#8a6d00} .ty-flag.bold{background:#14202e;color:#fff} .ty-flag.tag{background:#fbf1df;color:#8a5a12} .ty-flag.lean{background:#fff;color:#566577;border:1px dashed #c9d2e0}
   .hz{font-family:var(--mono);font-size:.7rem;color:var(--mute);margin-top:6px} .hz b{font-weight:500;color:var(--ink)}
   .thr{border:1px solid var(--line);border-radius:14px;padding:10px 12px 10px 16px;background:var(--bg);position:relative;overflow:hidden;margin:0 0 14px}
   .thr::before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--tc,var(--c-none))} .thr.na::before{background:repeating-linear-gradient(180deg,#b9c2cf 0 6px,#fff 6px 10px)}
@@ -103,7 +103,8 @@
   .refnote{font-size:.74rem;color:var(--mute);margin:10px 0 0;line-height:1.5}
 .bar .ref{grid-column:1/-1;font-size:.7rem;color:var(--mute);margin-top:3px;line-height:1.35} .bar .ref.hit{color:var(--ink)} .bar .ref b{font-weight:600}
 .bar .t{grid-column:1/-1;height:7px;border-radius:4px;background:var(--bg2);position:relative;margin-top:3px}
-  .bar .t i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#c7d3e6;width:var(--w)} .bar.over .t i{background:var(--accent)}
+  .bar .t i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#c7d3e6;width:var(--w);animation:barGrow .7s cubic-bezier(.2,.7,.2,1) backwards} @keyframes barGrow{from{width:0}} @keyframes stRise{from{transform:scaleY(0)}} @keyframes evPop{from{transform:scale(0);opacity:0}} .stair,.tl{display:block;width:100%;max-width:420px;margin:10px 0 2px} .vizcap{font-size:.72rem;color:var(--mute);line-height:1.45;max-width:420px} .stair .st{opacity:.32;transform-box:fill-box;transform-origin:bottom;animation:stRise .5s cubic-bezier(.2,.7,.2,1) backwards} .stair .st.on{opacity:1} .stair text,.tl text{font-family:var(--mono);text-anchor:middle;fill:var(--mute)} .stair .sv{font-size:8.5px} .stair .sv.on{fill:var(--ink);font-weight:700} .sl{font-size:7.5px} .stair .sd{fill:var(--ink);stroke:#fff;stroke-width:1.5;transform-box:fill-box;transform-origin:center;animation:evPop .35s .5s ease-out backwards} .tl .ax,.tl .tk{stroke:#c9d2e0;stroke-width:1} .tl .ev{fill:#c97c2c;fill-opacity:.6;stroke:#9d5622;stroke-width:.8;transform-box:fill-box;transform-origin:center bottom;animation:evPop .4s ease-out backwards} .tl .dc.e{fill:#fff;stroke:#0f4a9e;stroke-width:1.2}
+.tl .dc{fill:#0f4a9e;transform-box:fill-box;transform-origin:center;animation:evPop .4s ease-out backwards} @media (prefers-reduced-motion:reduce){.bar .t i,.stair *,.tl *{animation:none!important}} .bar.over .t i{background:var(--accent)}
   .bar .t em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--gold);left:50%;border-radius:1px}
   .bar .t b.of{position:absolute;right:-12px;top:-4px;font-size:.7rem;color:var(--accent)}
   .bar.na .t i{width:0} .bar.na .n{color:var(--mute);font-weight:400}
@@ -190,7 +191,7 @@
       <details><summary><span data-ui="f.trait">특징</span> <b id="nTrait"></b></summary><div class="row" id="fTrait"></div></details>
       <details><summary><span data-ui="f.inst">제도·조례</span> <b id="nInst"></b></summary><div class="row" id="fInst"></div></details>
       <details><summary><span data-ui="f.thr">국가 지원 문턱</span> <b id="nThr"></b></summary><div class="row" id="fThr"></div></details>
-      <details id="methodBox"><summary><span data-ui="mb">방법 보기 · 심사자용</span> <b id="nSpec"></b></summary><div class="mb"><label><span data-ui="mb.q">임계</span> <select id="specQ"><option value="p70">p70/p75</option><option value="p75" selected>p75/p80</option><option value="p80">p80/p85</option><option value="p7575">p75/p75</option></select></label><label><span data-ui="mb.u">단위</span> <select id="specU"><option value="256" selected>256</option><option value="230">230</option><option value="227">227</option></select></label></div><div class="mb-note" id="specNote"></div></details>
+      <details id="methodBox"><summary><span data-ui="mb">방법 보기 · 심사자용</span> <b id="nSpec"></b></summary><div class="mb"><label><span data-ui="mb.q">임계</span> <select id="specQ"><option value="p70">p70</option><option value="p75" selected>p75</option><option value="p80">p80</option></select></label><label><span data-ui="mb.u">단위</span> <select id="specU"><option value="256" selected>256</option><option value="230">230</option><option value="227">227</option></select></label></div><div class="mb-note" id="specNote"></div></details>
       <details><summary><span data-ui="f.flag">표식</span></summary><div class="row" id="fFlag"><button type="button" class="chip" data-k="edge" data-ui="fl.edge">경계 표시</button><button type="button" class="chip" data-k="complex" data-ui="fl.complex">복합</button><button type="button" class="chip" data-k="bold" data-ui="fl.bold">굵게</button><button type="button" class="chip" data-k="unseen" data-ui="fl.unseen">아직 안 본 장</button><button type="button" class="chip" data-k="chg" data-ui="fl.chg" id="chipChg" hidden>이 기준에서 바뀜</button></div></details>
     </div>
     <nav class="toc" id="toc"></nav>
@@ -207,7 +208,7 @@
         <div class="mp-box"><div class="k"><span data-ui="m.lg">범례</span> <span id="lgNote"></span></div><div class="lg2" id="legend"></div></div>
       </div>
       <div class="mp-card" id="mpCard" hidden></div>
-      <div class="mp-note" data-ui="m.note">색은 타입(범주)이지 위험 점수가 아닙니다 · 순위 없음<br>옅은 색 = 근접·희미(기준 미만) · 기록 없음 ≠ 안전</div>
+      <div class="mp-note" data-ui="m.note">색은 타입(범주)이지 위험 점수가 아닙니다 · 순위 없음<br>옅은 색 = 근접·희미(기준 미만) · 기록 없음 ≠ 안전<br>서울 밖 침수 기록은 받아 둔 일부(2002~2022년)<br>최근 호우 피해 지역이 ‘물’로 안 나올 수 있음</div>
     </section>
   </main>
 </div>
@@ -215,6 +216,6 @@
 <dialog id="dict"><button class="x" id="dictX" aria-label="닫기">✕</button><h3 data-ui="dict.h">타입 사전 · 규칙 한 줄</h3><table id="dictT"></table><p class="fine" style="margin:12px 0 0" id="dictFoot"></p></dialog>
 <canvas id="cv" hidden></canvas>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
-<script type="module" src="js/atlas.js?v=20261015a"></script>
+<script type="module" src="js/atlas.js?v=20261229b"></script>
 </body>
 </html>
