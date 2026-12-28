@@ -83,7 +83,7 @@ def classify(m, th, sd, kind, coastal, skind=None):  # skind = 교통 값을 견
         haz["물"] = max(exceed(m["flood_r"], th["flood_r"], sd["flood_r"]), exceed(m["rzf"], th["rzf"], sd["rzf"]) if th["rzf"] > 0 else -9)
         basis = "history" if m["flood_r"] >= th["flood_r"] else "zone"
     # v1.1: 잔여 위험지구 밀도(rzo, 6유형 혼합)는 '산' 판정에서 제외(39곳이 이것 하나로 성립) — 유형 코드 분리 후 붕괴지구만 복귀.
-    #       경사 단독은 p80(강한 경사)만. 산사태 이력 p75는 유지.
+    #       v1.6: 경사도 p75. p80으로 둘 근거가 없었다(p75 ±5% 안 20곳, p80 ±5% 안 19곳으로 몰림도 같음).
     # v1.2: 위험개선지구 7유형 분리(build_riskzone.py) → 붕괴위험지구 밀도(rzc)만 '산'에 복귀(v1.1에서 뺐던 6유형 혼합 rzo 대체)
     s_basis = None
     # 지정 지구(붕괴·해일·가뭄) 기여 — RZ_MODE: all(전국 p75, z/SD) / pos(보유지 p75 초과분만) / tag(주 타입 미반영)
@@ -95,11 +95,11 @@ def classify(m, th, sd, kind, coastal, skind=None):  # skind = 교통 값을 견
             return (v - q) / sdp if (q > 0 and sdp > 0 and v >= q) else None
         return (v / sd[key]) if sd.get(key, 0) > 0 else None
     zc = zone_strength("rzc")
-    if m["ls_r"] >= th["ls_r"] or m["slope"] >= th["slope80"] or zc is not None:
-        cand = [exceed(m["ls_r"], th["ls_r"], sd["ls_r"]), exceed(m["slope"], th["slope80"], sd["slope"])]
+    if m["ls_r"] >= th["ls_r"] or m["slope"] >= th["slope"] or zc is not None:
+        cand = [exceed(m["ls_r"], th["ls_r"], sd["ls_r"]), exceed(m["slope"], th["slope"], sd["slope"])]
         if zc is not None: cand.append(zc)
         haz["산"] = max(cand)
-        s_basis = "history" if (m["ls_r"] >= th["ls_r"] or m["slope"] >= th["slope80"]) else "zone"
+        s_basis = "history" if m["ls_r"] >= th["ls_r"] else "slope" if m["slope"] >= th["slope"] else "zone"  # 무엇으로 성립했는지(기록 > 경사 > 지정)
     if coastal == 1:
         zs = zone_strength("rzs")
         haz["바다"] = zs if zs is not None else 0.0  # 지구 없음/미달 = 접촉만(강도 0)
@@ -117,7 +117,7 @@ def classify(m, th, sd, kind, coastal, skind=None):  # skind = 교통 값을 견
             xs = [x for x in xs if x is not None]
             return max(xs) if xs else 0.0
         cand = {"물": best(ratio(m.get("flood_r"), th.get("flood_r")), ratio(m.get("rzf"), th.get("rzf"))),
-                "산": best(ratio(m.get("ls_r"), th.get("ls_r")), ratio(m.get("slope"), th.get("slope80")), ratio(m.get("rzc"), th.get("rzc_pos")))}
+                "산": best(ratio(m.get("ls_r"), th.get("ls_r")), ratio(m.get("slope"), th.get("slope")), ratio(m.get("rzc"), th.get("rzc_pos")))}
         top = max(cand, key=cand.get); r = cand[top]
         lean = dict(type=top, r=round(min(r, 0.999), 3), deg="근접" if r >= 0.5 else "희미", cand={k: round(min(v, 0.999), 3) for k, v in cand.items()})
         primary = top
@@ -126,7 +126,7 @@ def classify(m, th, sd, kind, coastal, skind=None):  # skind = 교통 값을 견
     vq = lambda k: m.get(k) is not None and th.get(k) is not None and m[k] >= th[k]
     if m["e65"] >= th["e65"] and m["ealone"] >= th["ealone"]:
         secondary = "노년"
-    elif m["single"] >= th["single80"]:  # v1.1: p75(.510) ±5% 안에 57곳이 몰려 경계 표시가 무뎌짐 → p80
+    elif m["single"] >= th["single"]:  # v1.6: p75로 통일(v1.1~v1.5는 p80)
         secondary = "홀로"
     elif vq("foreign_r"):
         secondary = "이방"
@@ -142,17 +142,14 @@ def classify(m, th, sd, kind, coastal, skind=None):  # skind = 교통 값을 견
         secondary = None
     edge = []
     if near(m["flood_r"], th["flood_r"]): edge.append("물")
-    if near(m["ls_r"], th["ls_r"]) or near(m["slope"], th["slope80"]): edge.append("산")
+    if near(m["ls_r"], th["ls_r"]) or near(m["slope"], th["slope"]): edge.append("산")
     if th["rzf"] > 0 and near(m["rzf"], th["rzf"]): edge.append("물")
     if near(m["e65"], th["e65"]) or near(m["ealone"], th["ealone"]): edge.append("노년")
-    if near(m["single"], th["single80"]): edge.append("홀로")
+    if near(m["single"], th["single"]): edge.append("홀로")
     for k, nm in (("foreign_r", "이방"), ("disabled_r", "돌봄"), ("basic_r", "살림")):
         if m.get(k) is not None and th.get(k) and near(m[k], th[k]): edge.append(nm)
     if near(m["dens"], th["dens"]): edge.append("도심")
-    if th.get("rzc", 0) > 0 and near(m.get("rzc") or 0, th["rzc"]): edge.append("산")
-    # v1.1: 결과를 바꿀 수 없는 경계는 표시하지 않는다 — 부 타입 우선순위에서 이미 정해진 것보다 뒤에 오는 경계는 무의미
-    ORDER = ["노년", "홀로", "이방", "돌봄", "살림", "도심", "들"]
-    if secondary in ORDER: edge = [e for e in edge if e not in ORDER[ORDER.index(secondary) + 1:]]
+    if th.get("rzc_pos", 0) > 0 and (m.get("rzc") or 0) > 0 and near(m["rzc"], th["rzc_pos"]): edge.append("산")
     # v1.3 초안: 사회 위해 슬롯 — 같은 규칙(전국 p75, 표준화 초과치 최강, ±5% 경계)
     # v1.3: 임계 = 같은 행정유형(군/시/구) 내 p75 (docs/14 §8 (e), KIPA 2017 동일유형 내 상대등급)
     soc = {}; soc_q = {}
@@ -166,7 +163,7 @@ def classify(m, th, sd, kind, coastal, skind=None):  # skind = 교통 값을 견
     # v1.3: '특징' = 임계를 넘는 인구사회·구조 요소 전부(서열 없음). secondary는 그중 첫째(우선순위 고정, 호환용)
     traits = []
     if m["e65"] >= th["e65"] and m["ealone"] >= th["ealone"]: traits.append("노년")
-    if m["single"] >= th["single80"]: traits.append("홀로")
+    if m["single"] >= th["single"]: traits.append("홀로")
     for k, nm_ in (("foreign_r", "이방"), ("disabled_r", "돌봄"), ("basic_r", "살림")):
         if vq(k): traits.append(nm_)
     if m["dens"] >= th["dens"]: traits.append("도심")
@@ -196,7 +193,6 @@ for r in rows:  # 위험개선지구 밀도(/100km²) — 절대 개수는 면�
     r["skind"] = ss.get("kind") or r["kind"]; r["scity"] = ss.get("traffic_city")
 M = {v: [float(r[v]) for r in rows if r[v] is not None] for v in METRICS}
 TH = {v: pct(M[v]) for v in METRICS}
-TH["slope80"] = pct(M["slope"], 80); TH["single80"] = pct(M["single"], 80)  # v1.1
 SD = {v: (float(np.std(M[v])) if M[v] else 0.0) for v in METRICS}
 for k in ("rzc", "rzs", "rzd"):  # pos 모드: 해당 유형 지구 보유 시군구만의 p75·sd
     posv = [x for x in M[k] if x > 0]
@@ -214,10 +210,10 @@ for r in rows:
 
 meta = dict(version=VERSION, built=_dt.date.today().isoformat(), unit="sgg", n=len(sgg_out),
             thresholds={k: (round(v, 4) if v is not None else None) for k, v in TH.items()}, fixed_thresholds={"edge_rel": EDGE, "emd_ls_r_floor": 0.02},
-            rules={"primary": f"[v1.2/{RZ_MODE}] 물: flood_r≥p75 or 침수위험개선지구밀도(rzf,/100km², 현재 지정된 지구만)≥p75 (basis=history|zone) / 산: ls_r≥p75 or slope≥p80 or 붕괴위험개선지구(rzc, 모드 규칙) (basis=history|zone) / 바다: coastal==1, 강도=해일위험개선지구(rzs, 모드 규칙; 없으면 0=접촉만) — 모드: all=전국p75·z/SD, pos=보유지 p75 초과분만, tag=주 타입 미반영 / 없음→평온; 둘 이상→complex; 표준화 초과치 최강이 주 타입 — 근거: ECRT(Hincks 2023) V9·V12·V13·V14·V18·V22, ESPON-TITAN(Klein 2024), 구주영 2026(위험개선지구=노출), 장경은 2023(경사), Chang 2018(해안)",
+            rules={"primary": f"[v1.2/{RZ_MODE}] 물: flood_r≥p75 or 침수위험개선지구밀도(rzf,/100km², 현재 지정된 지구만)≥p75 (basis=history|zone) / 산(basis=history|slope|zone): ls_r≥p75 or slope≥p75 or 붕괴위험개선지구(rzc, 모드 규칙) (basis=history|zone) / 바다: coastal==1, 강도=해일위험개선지구(rzs, 모드 규칙; 없으면 0=접촉만) — 모드: all=전국p75·z/SD, pos=보유지 p75 초과분만, tag=주 타입 미반영 / 없음→평온; 둘 이상→complex; 표준화 초과치 최강이 주 타입 — 근거: ECRT(Hincks 2023) V9·V12·V13·V14·V18·V22, ESPON-TITAN(Klein 2024), 구주영 2026(위험개선지구=노출), 장경은 2023(경사), Chang 2018(해안)",
                    "social": "[v1.3] 두 번째 위해 슬롯 — 교통: (사망+중상)/10만 명 ≥ 같은 행정유형(군/시/구) 내 p75(통합시의 구는 시 전체 값이라 시 문턱과 견줌, social_kind), 강도=(값-p75)/유형 내 sd / 화재: 자료 확보 시 동일 / 둘 이상→최강 — 근거: KIPA 2017 동일유형 내 상대등급, docs/14 §8 정규화 비교",
                    "tags": "[v1.5] 꼬리표 — 마름: 상습가뭄재해지구(위험개선지구 유형 007)가 지금 한 곳 이상 지정된 시군구. 주 타입·복합·근접 판정에 쓰지 않는다. v1.4까지는 주 타입이었으나 해당 지역이 4곳뿐이라 불안정해 내렸다",
-                   "traits": "[v1.3] '특징' = 서열 없는 묶음: 노년(e65≥p75 & ealone≥p75)·홀로(single≥p80)·이방(foreign_r≥p75)·돌봄(disabled_r≥p75)·살림(basic_r≥p75)·도심(dens≥p75)·들(kind=='군') 중 해당 전부. 낙인 완화를 위해 '취약·약점'이라 부르지 않는다(사용자 결정 09-05)",
+                   "traits": "[v1.3] '특징' = 서열 없는 묶음: 노년(e65≥p75 & ealone≥p75)·홀로(single≥p75)·이방(foreign_r≥p75)·돌봄(disabled_r≥p75)·살림(basic_r≥p75)·도심(dens≥p75)·들(kind=='군') 중 해당 전부. 낙인 완화를 위해 '취약·약점'이라 부르지 않는다(사용자 결정 09-05)",
                    "secondary": "[v1.2, 호환용] traits의 첫째(노년→홀로→이방→돌봄→살림→도심→들 고정 순) — 근거: 김강민·황철수 2024·KIPA 2017 재난약자(노년), 박현수·권설아 2024(1인가구), Tocchi 2025 1단 범주(도심·농촌)",
                    "lean": "[v1.4] 위해 타입이 하나도 성립하지 않으면(구 평온) 기준 대비 비율(값/임계)이 가장 큰 위해를 주 타입으로 적고 근접(≥50%)·희미(<50%) 꼬리표를 붙인다. hazards·scores는 비움, 굵게 미적용 — 근거: 사용자 결정 09-07(빈 범주 금지·세분화), Tate 2012 임계 민감도(기준 근처 정보 보존)", "bold": "dens≥p75 (노출 대리) — 위해 타입이 근접·희미이면 미적용 — 근거: ECRT 노출 축, Chang 2018 해안 거주 %, Lee 2019 빈도×규모", "edge": "임계 ±5% 이내 타입 — 근거: Tate 2012 임계 민감도", "upper": "행정유형(구/시/군) × 해안/내륙 — 근거: Tocchi 2025 상위=범주형 구조, KIPA 2017 5그룹 상대평가",
                    "threshold_basis": "같은 단위 전국 p75 — 근거: 장경은 외 2023 등분위 5등급, KIPA 2017 동일유형 내 상대등급; 순위·가중합 금지 — Spielman 2020, Greco 2019, Cutter 2003",

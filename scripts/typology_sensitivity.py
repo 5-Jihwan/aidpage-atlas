@@ -46,11 +46,10 @@ CODES = [r["code"] for r in rows]
 MV = {r["code"]: {v: (None if r[v] is None else float(r[v])) for v in METRICS} for r in rows}
 
 
-def thresholds(sample_rows, q=75, q80=80):
+def thresholds(sample_rows, q=75):
     """표본(rows 부분집합)에서 임계·sd 산출 — build_types.py와 동일 절차(q만 매개변수화)."""
     M = {v: [float(r[v]) for r in sample_rows if r[v] is not None] for v in METRICS}
     TH = {v: pct(M[v], q) for v in METRICS}
-    TH["slope80"] = pct(M["slope"], q80); TH["single80"] = pct(M["single"], q80)
     SD = {v: (float(np.std(M[v])) if M[v] else 0.0) for v in METRICS}
     for k in ("rzc", "rzs", "rzd"):
         posv = [x for x in M[k] if x > 0]
@@ -66,10 +65,10 @@ def thresholds(sample_rows, q=75, q80=80):
     return TH, SD
 
 
-def run(sample_rows=None, q=75, q80=80, drop=(), lean_cut=0.5, metrics_override=None):
+def run(sample_rows=None, q=75, drop=(), lean_cut=0.5, metrics_override=None):
     """전체 255곳을 분류. sample_rows: 임계를 구할 표본(None=전체). drop: 무력화할 변수(값을 0으로). lean_cut: 근접/희미 경계."""
     sample_rows = sample_rows or rows
-    TH, SD = thresholds(sample_rows, q, q80)
+    TH, SD = thresholds(sample_rows, q)
     out = {}
     for r in rows:
         m = dict(MV[r["code"]]) if metrics_override is None else dict(metrics_override[r["code"]])
@@ -114,8 +113,8 @@ print(f"n={N}  기준(v1.4-pos) 주 타입:", report["baseline"]["primary"])
 print("\n[1] 임계 사양 민감도 (기준 p75/p80 대비 소속 변동률)")
 print(f"{'사양':16s} {'주타입':>7s} {'주+근거':>8s} {'사회':>6s} {'특징Jacc':>8s}  주 타입 분포")
 sens = {}
-for name, q, q80 in [("p70/p75", 70, 75), ("p75/p80(기준)", 75, 80), ("p80/p85", 80, 85), ("p75/p75(경사·홀로 p75)", 75, 75)]:
-    o, _ = run(q=q, q80=q80)
+for name, q in [("p70", 70), ("p75(기준)", 75), ("p80", 80)]:
+    o, _ = run(q=q)
     row = dict(primary=change_rate(base, o, key_primary), primary_basis=change_rate(base, o, key_primary_basis), social=change_rate(base, o, lambda t: t["social"] or "—"), traits_j=traits_jacc(base, o), dist=dict(Counter(key_primary(t) for t in o.values())))
     sens[name] = row
     print(f"{name:16s} {row['primary']:7.2f} {row['primary_basis']:8.2f} {row['social']:6.2f} {row['traits_j']:8.2f}  {row['dist']}")

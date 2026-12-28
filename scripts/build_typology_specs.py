@@ -6,7 +6,7 @@
         · 227(보고 단위 = 230 − 세종 · 제주시 · 서귀포시, 이 셋은 {out: true})
 scripts/typology_sensitivity.py 의 앞부분(적재·run·thresholds)을 그대로 실행해 규칙 동일성을 보장한다(부트스트랩 등 무거운 분석은 실행하지 않음).
 
-출력: { meta, baseline:'p75', specs: { p70|p75|p80|p7575: {code: T}, u230|u227: {code: T + m: 합산 시 코드} } }
+출력: { meta, baseline:'p75', specs: { p70|p75|p80: {code: T}, u230|u227: {code: T + m: 합산 시 코드} } }
   T = { p: 주 타입(근접·희미 포함), lean: '근접'|'희미'|null, b: 근거, t: 특징[], s: 사회 위해, x: 복합 }
 """
 from __future__ import annotations
@@ -39,8 +39,8 @@ def slim(t):
 def main() -> int:
     base, _ = run()
     specs = {"p75": {c: slim(t) for c, t in base.items()}}
-    for name, q, q80 in (("p70", 70, 75), ("p80", 80, 85), ("p7575", 75, 75)):
-        out, _ = run(q=q, q80=q80)
+    for name, q in (("p70", 70), ("p80", 80)):
+        out, _ = run(q=q)
         specs[name] = {c: slim(t) for c, t in out.items()}
 
     # ── 단위 230: typology_sensitivity.py §4와 동일 절차 ──
@@ -103,8 +103,8 @@ def main() -> int:
     meta = {
         "version": "specs-" + date.today().isoformat(), "built": date.today().isoformat(), "baseline": "p75",
         "typology_version": json.load(open(P("data", "ref", "sgg_types.json"), encoding="utf-8"))["meta"]["version"],
-        "specs": {"p70": "p70/p75", "p75": "p75/p80 (기준)", "p80": "p80/p85", "p7575": "p75/p75 (경사·홀로도 p75)", "u230": "단위 230 (통합시 13곳 합산)", "u227": "단위 227 (보고 단위: 230 − 세종 · 제주 행정시 2)"},
-        "changed_vs_baseline": {k: chg(k) for k in ("p70", "p80", "p7575", "u230", "u227")},
+        "specs": {"p70": "p70", "p75": "p75 (기준)", "p80": "p80", "u230": "단위 230 (통합시 13곳 합산)", "u227": "단위 227 (보고 단위: 230 − 세종 · 제주 행정시 2)"},
+        "changed_vs_baseline": {k: chg(k) for k in ("p70", "p80", "u230", "u227")},
         "n_units_230": len(merged_rows), "n_units_227": len(units227), "n_cities_merged": len(groups), "baseline_mismatch": len(mism),
         "note": "'바뀜' = 성립 주 타입 또는 성립/미성립 여부가 기준 사양과 다른 경우. 규칙·자료는 동일, 임계·단위만 다름(docs/22 §1·§4).",
     }

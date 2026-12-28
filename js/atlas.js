@@ -72,7 +72,7 @@ function chips(el, counts, set, labelOf = k => k, order = null, cls = () => '') 
 }
 function buildFilters() {
   chips($('#fPrim'), count(r => [pk(r)]), F.prim, k => k.endsWith('◌') ? `${tn(k.slice(0, -1))} ${T('bs.lean')}·${T('bs.faint')}` : tn(k), ['물', '산', '바다', '물◌', '산◌'], k => k.endsWith('◌') ? 'lean' : '');
-  chips($('#fBasis'), count(r => [basisKey(r)]), F.basis, k => T('bs.' + k), ['history', 'zone', 'contact', 'lean', 'faint']);
+  chips($('#fBasis'), count(r => [basisKey(r)]), F.basis, k => T('bs.' + k), ['history', 'slope', 'zone', 'contact', 'lean', 'faint']);
   chips($('#fSoc'), count(r => [r.s.social || '—']), F.soc, k => k === '—' ? T('none') : tn(k));
   chips($('#fTrait'), count(r => r.s.traits || []), F.trait, tn, TRAITS);
   if (O) chips($('#fInst'), count(r => r.o ? Object.keys(r.o.ord).filter(k => r.o.ord[k]) : []), F.inst, k => INST[k][L === 'en' ? 1 : 0], Object.keys(INST)); else $('#fInst').closest('details').hidden = true;
@@ -154,7 +154,7 @@ function primaryWhy(s) {
   const m = s.metrics || {};
   if (s.lean) return T('why.lean', { top: tn(s.lean.type), r: Math.round(s.lean.r * 100), list: Object.entries(s.lean.cand || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${tn(k)} ${Math.round(v * 100)}%`).join(' · ') });
   if (s.primary === '물') return s.basis === 'zone' ? T('why.water.zone', { v: num(m.rzf, 1) }) : T('why.water', { v: pct(m.flood_r), t: pct(TH.flood_r) });
-  if (s.primary === '산') return s.basis === 'zone' ? T('why.mt.zone') : T('why.mt', { v: pct(m.ls_r), s: num(m.slope, 1), t: pct(TH.ls_r), st: num(TH.slope80, 1) });
+  if (s.primary === '산') return s.basis === 'zone' ? T('why.mt.zone') : T(s.basis === 'slope' ? 'why.mt.slope' : m.slope >= TH.slope ? 'why.mt.both' : 'why.mt', { v: pct(m.ls_r), s: num(m.slope, 1), t: pct(TH.ls_r), st: num(TH.slope, 1) });
   if (s.primary === '바다') return T('why.sea') + (m.rzs ? T('why.sea.rz', { v: num(m.rzs, 1) }) : T('why.sea.p'));
   return '';
 }
@@ -297,9 +297,9 @@ function card(r) {
       <h3>${T('why')} <small>${T('why.s')}</small></h3>
       <div class="dxbars">
         <div class="grp">${T('g.nat')}</div>
-        ${bar(T('m.flood'), m.flood_r, TH.flood_r, pct, rb('flood_r', m, s))}${bar(T('m.ls'), m.ls_r, TH.ls_r, pct, rb('ls_r', m, s))}${bar(T('m.slope'), m.slope, TH.slope80, v => v == null ? '—' : num(v, 1) + '°', { tl: T('p20'), ...rb('slope', m, s) })}${bar(T('m.rzf'), m.rzf, TH.rzf, v => v == null ? '—' : num(v, 1) + '/100km²', rb('rzf', m, s))}
+        ${bar(T('m.flood'), m.flood_r, TH.flood_r, pct, rb('flood_r', m, s))}${bar(T('m.ls'), m.ls_r, TH.ls_r, pct, rb('ls_r', m, s))}${bar(T('m.slope'), m.slope, TH.slope, v => v == null ? '—' : num(v, 1) + '°', rb('slope', m, s))}${bar(T('m.rzf'), m.rzf, TH.rzf, v => v == null ? '—' : num(v, 1) + '/100km²', rb('rzf', m, s))}
         <div class="grp">${T('g.ppl')}</div>
-        ${bar(T('m.e65'), m.e65, TH.e65, pct, rb('e65', m, s))}${bar(T('m.ealone'), m.ealone, TH.ealone, pct, rb('ealone', m, s))}${bar(T('m.single'), m.single, TH.single80, pct, { tl: T('p20'), ...rb('single', m, s) })}${bar(T('m.dens'), m.dens, TH.dens, v => v == null ? '—' : num(v) + '/km²', rb('dens', m, s))}${bar(T('m.foreign'), m.foreign_r, TH.foreign_r, pct, rb('foreign_r', m, s))}${bar(T('m.dis'), m.disabled_r, TH.disabled_r, pct, rb('disabled_r', m, s))}${bar(T('m.basic'), m.basic_r, TH.basic_r, pct, rb('basic_r', m, s))}
+        ${bar(T('m.e65'), m.e65, TH.e65, pct, rb('e65', m, s))}${bar(T('m.ealone'), m.ealone, TH.ealone, pct, rb('ealone', m, s))}${bar(T('m.single'), m.single, TH.single, pct, rb('single', m, s))}${bar(T('m.dens'), m.dens, TH.dens, v => v == null ? '—' : num(v) + '/km²', rb('dens', m, s))}${bar(T('m.foreign'), m.foreign_r, TH.foreign_r, pct, rb('foreign_r', m, s))}${bar(T('m.dis'), m.disabled_r, TH.disabled_r, pct, rb('disabled_r', m, s))}${bar(T('m.basic'), m.basic_r, TH.basic_r, pct, rb('basic_r', m, s))}
         <div class="grp">${T('g.soc', { k: esc(s.social_kind || s.kind) })}</div>
         ${bar(T('m.traffic'), m.traffic_r, s.social_q?.traffic_r, v => num(v), rb('traffic_r', m, s))}<div class="bar na"><span class="l">${T('m.fire')}</span><span class="n">${T('wait')}</span><span class="t"><i></i></span></div>
       </div>
@@ -392,7 +392,7 @@ async function exportCard(r) {
   x.font = FB('500 28px'); x.fillStyle = mute; const wrap = (txt, maxW) => { const out = []; let cur = ''; for (const ch of txt) { if (x.measureText(cur + ch).width > maxW) { out.push(cur); cur = ch; } else cur += ch; } if (cur) out.push(cur); return out; };
   for (const ln of wrap(primaryWhy(s), W - 160).slice(0, 3)) { x.fillText(ln, 80, y); y += 36; }
   y += 10; x.font = FB('500 30px'); x.fillStyle = ink; x.fillText(`${T('tr.k').split(' ·')[0]}: ${(s.traits || []).length ? s.traits.map(k => `${ICON[k]} ${tn(k)}`).join('  ') : '—'}`, 80, y); y += 50;
-  const rowsB = [[T('m.flood'), m.flood_r, TH.flood_r, pct], [T('m.ls'), m.ls_r, TH.ls_r, pct], [T('m.slope'), m.slope, TH.slope80, v => num(v, 1) + '°'], [T('m.e65'), m.e65, TH.e65, pct], [T('m.ealone'), m.ealone, TH.ealone, pct], [T('m.single'), m.single, TH.single80, pct], [T('m.dens'), m.dens, TH.dens, v => num(v) + '/km²'], [T('m.traffic'), m.traffic_r, s.social_q?.traffic_r, v => num(v)]];
+  const rowsB = [[T('m.flood'), m.flood_r, TH.flood_r, pct], [T('m.ls'), m.ls_r, TH.ls_r, pct], [T('m.slope'), m.slope, TH.slope, v => num(v, 1) + '°'], [T('m.e65'), m.e65, TH.e65, pct], [T('m.ealone'), m.ealone, TH.ealone, pct], [T('m.single'), m.single, TH.single, pct], [T('m.dens'), m.dens, TH.dens, v => num(v) + '/km²'], [T('m.traffic'), m.traffic_r, s.social_q?.traffic_r, v => num(v)]];
   x.font = MONO('22px'); x.fillStyle = mute; x.fillText(T('why') + ' · ' + T('why.s').split(' ·')[0], 80, y); y += 30;
   for (const [l, v, thr, f] of rowsB) {
     const over = v != null && thr != null && v >= thr; const w = v == null || !thr ? 0 : Math.min(v / (thr * 2), 1);
@@ -504,7 +504,7 @@ function applySpec() {
   $$('#toc li').forEach(li => { const r = byCode[li.dataset.c]; li.classList.toggle('chg', !!r && specChanged(r)); });
   applyFilters(); if (cur) show(cur, true); if (map) paintMap();
 }
-const specLabel = k => L === 'en' ? ({ p70: 'p70/p75', p75: 'p75/p80 (baseline)', p80: 'p80/p85', p7575: 'p75/p75 (slope & single-person p75)', u230: '230 units (13 multi-district cities merged)', u227: '227 units (reporting unit: 230 minus Sejong and Jeju’s 2 administrative cities)' })[k] : (SP && SP.meta.specs[k]) || k;
+const specLabel = k => L === 'en' ? ({ p70: 'p70', p75: 'p75 (baseline)', p80: 'p80', u230: '230 units (13 multi-district cities merged)', u227: '227 units (reporting unit: 230 minus Sejong and Jeju’s 2 administrative cities)' })[k] : (SP && SP.meta.specs[k]) || k;
 $('#specQ').addEventListener('change', e => { spec.q = e.target.value; applySpec(); });
 $('#specU').addEventListener('change', e => { spec.u = e.target.value; applySpec(); });
 function rebuild() {
