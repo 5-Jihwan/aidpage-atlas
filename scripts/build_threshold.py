@@ -5,7 +5,6 @@
   thresholds.csv                   규정 제5조① 국고지원 기준·시행령 제69조① 선포 기준 연혁(체계 A~D)
   subsidy_sgg_coded.csv            재해연보 국고지원(우심) 시군구 2012~2024 (334행)
   declarations_coded.csv           재해연보 특별재난지역 선포 2012~2024 (350행, 시군구·읍면동 단위)
-  data/ref/yearbook/woosim_sgg.json 2024 연보 4-4.6 시군구별 우심피해 10년(공개 파일)
 출력: data/ref/sgg_threshold.json — 코드별 { fi3, fi_years, band, thr{sub,decl,emd}, fi_unit, records{...} }
 
 단위 규칙: 재정력지수·국고지원·선포는 '시' 단위. 일반구가 있는 통합시(수원·창원 등 14곳)는 도감이 구 단위이므로
@@ -114,7 +113,8 @@ def main() -> int:
                 fi[c] = round(sum(vs) / len(vs), 4); fi_unit[c] = "self"; fi_years[c] = "2023-2025 (KOSIS 자치구)"
         print(f"gu fiscal (KOSIS): {len(acc)} districts")
 
-    # ── 기록: 국고지원 / 선포 / 우심피해 ──
+    # ── 기록: 국고지원 / 선포 ── (2024 연보 4-4.6 우심피해 10년 표는 싣지 않는다: 받아 둔 표가 국고지원 목록과 여러 곳에서 어긋난다.
+    #    2022년 힌남노의 포항·경주 금액이 서로 바뀌어 있고, 연보 2022 [표 31]과 통계자료 2.7은 국고지원 목록과 같다)
     sub, dec = defaultdict(list), defaultdict(list)
     for r in rd(os.path.join(W, "subsidy_sgg_coded.csv")):
         c = r["code"]
@@ -128,18 +128,6 @@ def main() -> int:
             continue
         for t in expand(c):
             dec[t].append({"y": int(r["year"]), "p": r["event_period"], "ev": r["event_name"], "date": r["declaration_date"], "emd": r["emd_or_blank"] or None})
-    woo = json.load(open(inp("data", "ref", "yearbook", "woosim_sgg.json"), encoding="utf-8"))
-    ws = defaultdict(lambda: {"n": 0, "dmg_k": 0, "years": {}})
-    for r in woo["rows"]:
-        if r.get("level") != "sgg" or not r.get("code"):
-            continue
-        for t in expand(r["code"]):
-            if r["year"] == "총괄":
-                ws[t]["n"] = r["n"]
-                ws[t]["dmg_k"] = r["dmg_k"]
-            else:
-                ws[t]["years"][r["year"]] = [r["n"], r["dmg_k"]]
-
     out = {}
     for c in codes:
         s = by_code.get(c, {})
@@ -164,7 +152,6 @@ def main() -> int:
             "records": {
                 "subsidy": sorted(sub.get(c, []), key=lambda x: (x["y"], x["p"])),
                 "decl": sorted(dec.get(c, []), key=lambda x: (x["y"], x["p"])),
-                "woosim": ws.get(c),
             },
         }
     n_fi = sum(1 for x in out.values() if x["fi3"] is not None)
@@ -177,7 +164,7 @@ def main() -> int:
             "fi": "재정력지수 = 기준재정수입액 ÷ 기준재정수요액, 최근 3년 평균. 시·군은 지방교부세법 기준(행정안전부 보통교부세 산정내역, 지방재정365), 자치구는 조정교부금 산정 기준(규정 제5조②)",
         },
         "bands": bands, "fiscal_year": FISCAL_YEAR, "fiscal_years_used": "2023-2025",
-        "history": "재해연보 2012~2024 (국고지원·특별재난지역 선포), 2024 연보 4-4.6 우심피해 2015~2024",
+        "history": "재해연보 2012~2024 (국고지원·특별재난지역 선포)",
         "n": len(out), "n_fiscal": n_fi,
         "n_subsidy_rows": sum(len(x["records"]["subsidy"]) for x in out.values()),
         "n_decl_rows": sum(len(x["records"]["decl"]) for x in out.values()),

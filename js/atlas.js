@@ -187,8 +187,8 @@ function thrHtml(r) {
 }
 /* 문턱 계단 — 재정력 구간 다섯 칸과 이 지역의 자리. 금액은 규정 제5조① 그대로(TR.meta.bands), 칸 너비는 같게 그린다. */
 function stairHtml(t) {
-  const B = TR.meta.bands, lo = B[0].sub, hi = B[B.length - 1].sub, W = 56, G = 4, base = 70, sep = L === 'en' ? '–' : '~';
-  const top = i => base - (18 + (B[i].sub - lo) / (hi - lo) * 34);
+  const B = TR.meta.bands, hi = B[B.length - 1].sub, W = 56, G = 4, base = 70, sep = L === 'en' ? '–' : '~';
+  const top = i => base - B[i].sub / hi * 52;
   const steps = B.map((b, i) => { const x = 4 + i * (W + G), on = t.band === i; return `<rect class="st${on ? ' on' : ''}" x="${x}" y="${top(i).toFixed(1)}" width="${W}" height="${(base - top(i)).toFixed(1)}" rx="3" fill="${THR_COL[i]}" style="animation-delay:${i * 70}ms"/><text class="sv${on ? ' on' : ''}" x="${x + W / 2}" y="${(top(i) - 4).toFixed(1)}">${won(b.sub)}</text><text class="sl" x="${x + W / 2}" y="82">${b.hi == null ? b.lo + '+' : (b.lo ? b.lo + sep + b.hi : '<' + b.hi)}</text>`; }).join('');
   let dot = '';
   if (t.band != null && t.fi3 != null) { const b = B[t.band], f = Math.max(0, Math.min(1, (t.fi3 - b.lo) / ((b.hi ?? b.lo + .4) - b.lo))), cx = 4 + t.band * (W + G) + 7 + f * (W - 14); dot = `<circle class="sd" cx="${cx.toFixed(1)}" cy="${top(t.band).toFixed(1)}" r="4.5"><title>${T('thr.fi', { v: t.fi3.toFixed(3), y: t.fi_years || '' })}</title></circle>`; }
@@ -197,26 +197,32 @@ function stairHtml(t) {
 }
 /* 기록 연표 — 재해연보에 인쇄된 국고지원·선포를 해마다 한 줄에. 원 크기 = 피해액(넓이 비례), 마름모 = 선포. 예측 아님. */
 /* 연표 원: 넓이 ∝ 피해액, 전국 최대 사건이 반지름 14 */ const DMG_MAX = Math.max(1, ...Object.values(TR.sgg).flatMap(v => ((v.records || {}).subsidy || []).map(x => x.dmg_k || 0)));
+/* 선포 행(읍면동마다 한 행)을 사건으로 묶는다: 같은 해·같은 재난 = 한 건. whole = 시군구 전체 선포가 있음 */
+function declEvents(dec) {
+  const m = new Map();
+  dec.forEach(x => { const k = x.y + '|' + x.ev, e = m.get(k) || { y: x.y, ev: x.ev, whole: false, emd: [] }; if (x.emd) e.emd.push(x.emd); else e.whole = true; m.set(k, e); });
+  return [...m.values()];
+}
 function recTimeline(sub, dec) {
   if (!sub.length && !dec.length) return '';
   const Y0 = 2012, Y1 = 2024, X = y => 14 + (y - Y0) * (276 / (Y1 - Y0)), per = {};
   const ticks = Array.from({ length: Y1 - Y0 + 1 }, (_, i) => Y0 + i).map(y => `<line class="tk" x1="${X(y).toFixed(1)}" x2="${X(y).toFixed(1)}" y1="31" y2="${y % 4 ? 34 : 37}"/>${y % 4 ? '' : `<text class="sl" x="${X(y).toFixed(1)}" y="47">${y}</text>`}`).join('');
-  const dots = sub.filter(x => x.y >= Y0 && x.y <= Y1).map(x => { const j = per[x.y] = (per[x.y] || 0) + 1, r = Math.max(2, 14 * Math.sqrt((x.dmg_k || 0) / DMG_MAX)); return `<circle class="ev" cx="${(X(x.y) + (j - 1) * 5).toFixed(1)}" cy="${(31 - r - 1).toFixed(1)}" r="${r.toFixed(1)}" style="animation-delay:${(x.y - Y0) * 60}ms"><title>${x.y} ${esc(x.ev)} ${wonK(x.dmg_k)}</title></circle>`; }).join('');
-  const dy = {}; dec.forEach(x => (dy[x.y] = dy[x.y] || []).push(x));
-  const dia = Object.entries(dy).filter(([y]) => y >= Y0 && y <= Y1).map(([y, a]) => { const x = X(+y); return `<path class="dc" d="M${x.toFixed(1)} 50l4 4-4 4-4-4z" style="animation-delay:${(y - Y0) * 60 + 200}ms"><title>${y} ${esc([...new Set(a.map(v => v.ev))].join(' · '))}${a.some(v => v.emd) ? ' (' + esc(a.filter(v => v.emd).map(v => v.emd).join(', ')) + ')' : ''}</title></path>`; }).join('');
+  const last = {};
+  const dots = sub.filter(x => x.y >= Y0 && x.y <= Y1).map(x => { const r = Math.max(2, 14 * Math.sqrt((x.dmg_k || 0) / DMG_MAX)), p = last[x.y], cx = p ? p.cx + p.r + r + 1 : X(x.y); last[x.y] = { cx, r }; return `<circle class="ev" cx="${cx.toFixed(1)}" cy="${(31 - r - 1).toFixed(1)}" r="${r.toFixed(1)}" style="animation-delay:${(x.y - Y0) * 60}ms"><title>${x.y} ${esc(x.ev)} ${wonK(x.dmg_k)}</title></circle>`; }).join('');
+  const nth = {};
+  const dia = declEvents(dec).filter(e => e.y >= Y0 && e.y <= Y1).map(e => { const k = nth[e.y] = (nth[e.y] || 0) + 1, x = X(e.y) + (k - 1) * 9; return `<path class="dc${e.whole ? '' : ' e'}" d="M${x.toFixed(1)} 50l4 4-4 4-4-4z" style="animation-delay:${(e.y - Y0) * 60 + 200}ms"><title>${e.y} ${esc(e.ev)}${e.emd.length ? ' (' + esc(e.emd.join(', ')) + ')' : ''}</title></path>`; }).join('');
   return `<svg class="tl" viewBox="0 0 304 60" role="img" aria-label="${esc(T('rec.tl'))}"><line class="ax" x1="8" x2="296" y1="31" y2="31"/>${ticks}${dots}${dia}</svg><div class="vizcap">${T('rec.tl')}</div>`;
 }
 /* 기록된 결과 — 재해연보에 인쇄된 사실만. 예측 아님. */
 function recHtml(r) {
   const t = r.t; if (!TR || !t) return '';
-  const R = t.records || {}, sub = R.subsidy || [], dec = R.decl || [], w = R.woosim;
+  const R = t.records || {}, sub = R.subsidy || [], dec = R.decl || [];
   const unit = t.rec_unit === 'parent' ? `<small class="muted">${T('rec.unit.parent', { p: esc(t.parent || '') })}</small>` : '';
   const li = (arr, f) => arr.map(f).join(' · ');
   const subS = sub.length ? `<div class="it has"><b>${T('rec.sub', { n: sub.length })}</b><small>${li(sub, x => `${x.y} ${esc(x.ev)} ${wonK(x.dmg_k)}`)}</small></div>` : `<div class="it"><b>${T('rec.sub', { n: 0 })}</b></div>`;
-  const nS = dec.filter(x => !x.emd).length, nE = dec.length - nS;
-  const decS = dec.length ? `<div class="it has"><b>${T('rec.decl', { n: dec.length })}</b><small>${nE ? T('rec.decl.mix', { s: nS, e: nE }) + ' · ' : ''}${li(dec, x => `${x.y} ${esc(x.ev)}${x.emd ? ` (${esc(x.emd)})` : ''}`)}</small></div>` : `<div class="it"><b>${T('rec.decl', { n: 0 })}</b></div>`;
-  const wooS = w && w.n ? `<div class="it has"><b>${T('rec.woo', { n: w.n, v: wonK(w.dmg_k) })}</b><small>${Object.entries(w.years || {}).filter(([, [n]]) => n > 0).map(([y, [n, d]]) => `${y}: ${n}${T('rec.cnt')} ${wonK(d)}`).join(' · ')}</small></div>` : `<div class="it"><b>${T('rec.woo.none')}</b></div>`;
-  return `<h3>${T('rec')} <small>${T('rec.s')}</small></h3>${unit}${recTimeline(sub, dec)}<div class="rec">${subS}${decS}${wooS}</div>`;
+  const ev = declEvents(dec), nS = ev.filter(e => e.whole).length, nE = ev.length - nS;
+  const decS = ev.length ? `<div class="it has"><b>${T('rec.decl', { n: ev.length })}</b><small>${nE ? T('rec.decl.mix', { s: nS, e: nE }) + ' · ' : ''}${li(ev, e => `${e.y} ${esc(e.ev)}${e.whole || !e.emd.length ? '' : ` (${esc(e.emd.join('·'))})`}`)}</small></div>` : `<div class="it"><b>${T('rec.decl', { n: 0 })}</b></div>`;
+  return `<h3>${T('rec')} <small>${T('rec.s')}</small></h3>${unit}${recTimeline(sub, dec)}<div class="rec">${subS}${decS}</div><small class="muted">${T('rec.note')}</small>`;
 }
 /* 대피 접근 층(docs/53·55 A4): 칸 단위 보행망 계산을 인구 가중으로 모은 값. 길 안내·예측 아님. 구를 둔 시는 시 전체(보고 단위 227) 값을 함께. */
 function accHtml(r) {
@@ -261,7 +267,7 @@ function refOf(k, m, s) {
     default: if (NAT[k] == null || m[k] == null) return null;
       { const x = m[k] / NAT[k], xr = x >= 0.95 && x <= 1.05 ? (en ? 'about the same as' : '비슷') : (en ? `${x.toFixed(1)}× ` : `의 ${x.toFixed(1)}배`);
         const nat = k === 'traffic_r' ? num(NAT[k], 1) + (en ? '/100k' : '명/10만') : pc(NAT[k]);
-        const city = k === 'traffic_r' && s.social_city ? (en ? `${s.social_city} city-wide figure · ` : `${s.social_city} 전체 값 · `) : '';
+        const city = k === 'traffic_r' && s.social_city ? (en ? 'city-wide figure · ' : `${s.social_city} 전체 값 · `) : '';
         const tail = k === 'traffic_r' ? (en ? ` <small>(${city}2025 only · counted where the crash happened · serious = first diagnosis of ≥3 weeks of treatment, Traffic Safety Act Enforcement Decree annex 3-2; differs from the international MAIS3+ definition)</small>` : ` <small>(${city}2025년 한 해 · 사고가 난 곳 기준 · 중상 = 최초 진단 3주 이상 치료, 교통안전법 시행령 별표 3의2 · 국제 기준과 다름)</small>`) : '';
         return { t: en ? `No official threshold · ${xr.startsWith('about') ? xr + ' the national ' + nat : xr + 'the national ' + nat} (same data)${tail}` : `공인 기준 없음 · 전국 ${nat}${xr === '비슷' ? (k === 'traffic_r' ? '과 비슷' : '와 비슷') : xr}(같은 자료)${tail}` }; }
   }
