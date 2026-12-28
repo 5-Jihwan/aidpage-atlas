@@ -1,6 +1,6 @@
 /* AidPage Atlas 화면 로직 — 10-14 atlas.html 인라인 스크립트에서 분리(500줄 규칙). fetch 경로는 문서 기준이라 그대로. */
 import { DICT } from './i18n.js?v=20261015a';
-import { UI, ICON, COL, TN_EN, INST, INST_MAIN, TRAITS, UPPER_EN } from './atlas_i18n.js?v=20261228a';
+import { UI, ICON, COL, TN_EN, INST, INST_MAIN, TRAITS, UPPER_EN } from './atlas_i18n.js?v=20261228b';
 const V = '20260912a';
 /* ── UI strings (ko/en) ── */
 
@@ -178,12 +178,32 @@ function thrHtml(r) {
   const rule = TR.meta.rule || {};
   if (t.band == null) {
     const why = t.fi_missing === 'gu' ? T('thr.na.gu') : t.fi_missing === 'jeju' ? T('thr.na.jeju') : T('thr.na');
-    return `<div class="thr na"><div class="k">${T('thr.k')}</div><div class="v"><span class="big">${T('thr.range', { a: won(TR.meta.bands[0].sub), b: won(TR.meta.bands[4].sub) })}</span></div><div class="d">${esc(why)}</div></div>`;
+    return `<div class="thr na"><div class="k">${T('thr.k')}</div><div class="v"><span class="big">${T('thr.range', { a: won(TR.meta.bands[0].sub), b: won(TR.meta.bands[4].sub) })}</span></div><div class="d">${esc(why)}</div>${stairHtml(t)}</div>`;
   }
   const b = TR.meta.bands[t.band], unit = t.fi_unit === 'parent' ? ` · ${T('thr.unit.parent', { p: esc(t.parent || '') })}` : '';
   return `<div class="thr" style="--tc:${THR_COL[t.band]}"><div class="k">${T('thr.k')}</div>
     <div class="v"><span class="big">${T('thr.sub', { v: won(b.sub) })}</span><span class="ty-chip ty-t sm">${T('thr.fi', { v: t.fi3.toFixed(3), y: t.fi_years || '' })} · ${T('thr.b' + t.band)}</span></div>
-    <div class="d">${T('thr.decl', { v: won(b.decl), e: won(b.emd) })}${unit}<br><small>${esc(rule.sub || '')}</small></div></div>`;
+    <div class="d">${T('thr.decl', { v: won(b.decl), e: won(b.emd) })}${unit}<br><small>${esc(rule.sub || '')}</small></div>${stairHtml(t)}</div>`;
+}
+/* 문턱 계단 — 재정력 구간 다섯 칸과 이 지역의 자리. 금액은 규정 제5조① 그대로(TR.meta.bands), 칸 너비는 같게 그린다. */
+function stairHtml(t) {
+  const B = TR.meta.bands, lo = B[0].sub, hi = B[B.length - 1].sub, W = 56, G = 4, base = 70, sep = L === 'en' ? '–' : '~';
+  const top = i => base - (18 + (B[i].sub - lo) / (hi - lo) * 34);
+  const steps = B.map((b, i) => { const x = 4 + i * (W + G), on = t.band === i; return `<rect class="st${on ? ' on' : ''}" x="${x}" y="${top(i).toFixed(1)}" width="${W}" height="${(base - top(i)).toFixed(1)}" rx="3" fill="${THR_COL[i]}" style="animation-delay:${i * 70}ms"/><text class="sv${on ? ' on' : ''}" x="${x + W / 2}" y="${(top(i) - 4).toFixed(1)}">${won(b.sub)}</text><text class="sl" x="${x + W / 2}" y="82">${b.hi == null ? b.lo + '+' : (b.lo ? b.lo + sep + b.hi : '<' + b.hi)}</text>`; }).join('');
+  let dot = '';
+  if (t.band != null && t.fi3 != null) { const b = B[t.band], f = Math.max(0, Math.min(1, (t.fi3 - b.lo) / ((b.hi ?? b.lo + .4) - b.lo))), cx = 4 + t.band * (W + G) + 7 + f * (W - 14); dot = `<circle class="sd" cx="${cx.toFixed(1)}" cy="${top(t.band).toFixed(1)}" r="4.5"><title>${T('thr.fi', { v: t.fi3.toFixed(3), y: t.fi_years || '' })}</title></circle>`; }
+  const cap = T(dot ? 'thr.stair' : 'thr.stair.na');
+  return `<svg class="stair" viewBox="0 0 304 86" role="img" aria-label="${esc(cap)}">${steps}${dot}</svg><div class="vizcap">${cap}</div>`;
+}
+/* 기록 연표 — 재해연보에 인쇄된 국고지원·선포를 해마다 한 줄에. 원 크기 = 피해액(넓이 비례), 마름모 = 선포. 예측 아님. */
+function recTimeline(sub, dec) {
+  if (!sub.length && !dec.length) return '';
+  const Y0 = 2012, Y1 = 2024, X = y => 14 + (y - Y0) * (276 / (Y1 - Y0)), per = {};
+  const ticks = Array.from({ length: Y1 - Y0 + 1 }, (_, i) => Y0 + i).map(y => `<line class="tk" x1="${X(y).toFixed(1)}" x2="${X(y).toFixed(1)}" y1="31" y2="${y % 4 ? 34 : 37}"/>${y % 4 ? '' : `<text class="sl" x="${X(y).toFixed(1)}" y="47">${y}</text>`}`).join('');
+  const dots = sub.filter(x => x.y >= Y0 && x.y <= Y1).map(x => { const j = per[x.y] = (per[x.y] || 0) + 1, r = Math.max(3, Math.min(12, Math.sqrt((x.dmg_k || 0) / 100000) * .9)); return `<circle class="ev" cx="${(X(x.y) + (j - 1) * 5).toFixed(1)}" cy="${(31 - r - 1).toFixed(1)}" r="${r.toFixed(1)}" style="animation-delay:${(x.y - Y0) * 60}ms"><title>${x.y} ${esc(x.ev)} ${wonK(x.dmg_k)}</title></circle>`; }).join('');
+  const dy = {}; dec.forEach(x => (dy[x.y] = dy[x.y] || []).push(x));
+  const dia = Object.entries(dy).filter(([y]) => y >= Y0 && y <= Y1).map(([y, a]) => { const x = X(+y); return `<path class="dc" d="M${x.toFixed(1)} 50l4 4-4 4-4-4z" style="animation-delay:${(y - Y0) * 60 + 200}ms"><title>${y} ${esc([...new Set(a.map(v => v.ev))].join(' · '))}${a.some(v => v.emd) ? ' (' + esc(a.filter(v => v.emd).map(v => v.emd).join(', ')) + ')' : ''}</title></path>`; }).join('');
+  return `<svg class="tl" viewBox="0 0 304 60" role="img" aria-label="${esc(T('rec.tl'))}"><line class="ax" x1="8" x2="296" y1="31" y2="31"/>${ticks}${dots}${dia}</svg><div class="vizcap">${T('rec.tl')}</div>`;
 }
 /* 기록된 결과 — 재해연보에 인쇄된 사실만. 예측 아님. */
 function recHtml(r) {
@@ -195,7 +215,7 @@ function recHtml(r) {
   const nS = dec.filter(x => !x.emd).length, nE = dec.length - nS;
   const decS = dec.length ? `<div class="it has"><b>${T('rec.decl', { n: dec.length })}</b><small>${nE ? T('rec.decl.mix', { s: nS, e: nE }) + ' · ' : ''}${li(dec, x => `${x.y} ${esc(x.ev)}${x.emd ? ` (${esc(x.emd)})` : ''}`)}</small></div>` : `<div class="it"><b>${T('rec.decl', { n: 0 })}</b></div>`;
   const wooS = w && w.n ? `<div class="it has"><b>${T('rec.woo', { n: w.n, v: wonK(w.dmg_k) })}</b><small>${Object.entries(w.years || {}).filter(([, [n]]) => n > 0).map(([y, [n, d]]) => `${y}: ${n}${T('rec.cnt')} ${wonK(d)}`).join(' · ')}</small></div>` : `<div class="it"><b>${T('rec.woo.none')}</b></div>`;
-  return `<h3>${T('rec')} <small>${T('rec.s')}</small></h3>${unit}<div class="rec">${subS}${decS}${wooS}</div>`;
+  return `<h3>${T('rec')} <small>${T('rec.s')}</small></h3>${unit}${recTimeline(sub, dec)}<div class="rec">${subS}${decS}${wooS}</div>`;
 }
 /* 대피 접근 층(docs/53·55 A4): 칸 단위 보행망 계산을 인구 가중으로 모은 값. 길 안내·예측 아님. 구를 둔 시는 시 전체(보고 단위 227) 값을 함께. */
 function accHtml(r) {
