@@ -5,12 +5,12 @@ from shapely.geometry import shape
 from shapely.ops import unary_union
 sys.stdout.reconfigure(encoding="utf-8")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from paths import AID as ROOT, out  # 입력은 전부 AidPage 저장소의 공개 자료
+from paths import AID as ROOT, inp, out  # 격자·경계·대피소는 AidPage 저장소의 공개 자료, 인구·위험개선지구는 이 저장소에서 다시 만든 것
 OUT = out("data", "src", "typology", "sgg_typology_explore_20260903.csv")
 
 idx = {s["code"]: s for s in json.load(open(f"{ROOT}/data/admin/sgg_index.json", encoding="utf-8"))}
-demo = json.load(open(f"{ROOT}/data/ref/sgg_demo.json", encoding="utf-8"))["sgg"]
-rz = json.load(open(f"{ROOT}/data/ref/riskzone_by_sgg.json", encoding="utf-8"))["by_sgg"]
+demo = json.load(open(inp("data", "ref", "sgg_demo.json"), encoding="utf-8"))["sgg"]  # build_sgg_demo.py
+rz = json.load(open(inp("data", "ref", "riskzone_by_sgg.json"), encoding="utf-8"))["by_sgg"]  # build_riskzone.py
 geo = json.load(open(f"{ROOT}/data/admin/kr_sgg.geojson", encoding="utf-8"))
 polys = {f["properties"]["code"]: shape(f["geometry"]) for f in geo["features"]}
 # 해안 판정: 전국 합집합의 외곽선과 닿는 시군구 (DMZ 접경도 함께 잡히는 한계 → 위도 37.9 이상 접경은 'border'로 분리)
