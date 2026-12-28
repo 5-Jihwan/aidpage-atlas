@@ -4,7 +4,7 @@
   - 한국도로교통공단 「시도 시군구별 교통사고 통계」 csv(cp949; 시도·시군구·사고건수·사망자수·중상자수·경상자수·부상신고자수) — 경찰 접수 인적피해 사고만
   - (화재) 소방청 화재 통계 — 시군구 파일 확보 시 fire 필드 채움
 표준화: 인구 10만 명당(분모 = 주민등록 2026-07, sgg_demo.json pop). 통합시(수원시 등)는 시 단위 값이라 소속 구 전부에 같은 값을 준다(메타에 명시)."""
-import json, os, io, re, csv, collections
+import datetime, json, os, io, re, csv, collections
 from paths import ROOT, inp  # 입력은 여기 없으면 AidPage 저장소에서 읽는다(scripts/paths.py)
 P = lambda *a: os.path.join(ROOT, *a)
 V = P("data", "src", "social")
@@ -81,7 +81,7 @@ _n = {kd: th_kind["traffic_r"][kd]["n"] for kd in ("군", "시", "구")}
 _cities = {d["traffic_city"] for d in out.values() if d.get("traffic_city")}
 assert _n["시"] == sum(1 for c, d in out.items() if d.get("traffic_r") is not None and kind_of.get(c) == "시") + len(_cities), _n
 print("비교 집단", _n, "| 통합시", len(_cities), "곳 · 소속 구", sum(1 for d in out.values() if d.get("traffic_shared")), "곳")
-meta = {"built": "2026-09-05", "unit": "sgg", "n": len(out), "asof": {"traffic": f"{traffic_asof} (한국도로교통공단 시도 시군구별 교통사고 통계, 경찰 접수 인적피해 사고)", "fire": fire_asof},
+meta = {"built": datetime.date.today().isoformat(), "unit": "sgg", "n": len(out), "asof": {"traffic": f"{traffic_asof} (한국도로교통공단 시도 시군구별 교통사고 통계, 경찰 접수 인적피해 사고)", "fire": fire_asof},
         "definitions": {"traffic_r": "(사망자+중상자)/주민등록 인구(2026-07)×10만 — 통합시는 시 단위 값을 소속 구에 공유, 분모도 시 전체 인구. 이 값은 시 분포에 한 번만 넣고 소속 구도 시 문턱과 견준다", "traffic_acc_r": "사고건수/인구×10만", "fire_r": "미확보"},
         "thresholds": th, "thresholds_kind": th_kind, "rule": "타입 판정 = 같은 행정유형(군/시/구) 내 p75 이상 (e). 통합시의 구는 시 전체 값이라 시로 본다(kind)", "unmatched": unmatched[:40]}
 json.dump({"meta": meta, "sgg": out}, open(P("data", "ref", "sgg_social.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))

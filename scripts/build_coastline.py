@@ -1,4 +1,4 @@
-"""바다(해안) 판정 자료 — 국립해양조사원 국가해안선조사(2025-12-31 기준).
+"""바다(해안) 판정 자료 — 국립해양조사원 국가해안선 조사(2025-12-31 기준).
 
 입력
   data/src/coastline/khoa_coastline_length_20251231.csv
@@ -74,7 +74,7 @@ assert abs(sum(km.values()) - sum(r[2] for r in official)) < 0.01
 coastal = {c for c, v in km.items() if v >= 1}
 for c in ("51210", "51820", "51830", "41570", "28710"): assert c in coastal, c           # 속초·고성(강원)·양양·김포·강화 = 해안
 for c in ("41480", "41800", "51780", "51790", "51800", "51810"): assert c not in coastal, c  # 파주·연천·철원·화천·양구·인제 = 해안선 없음
-json.dump({"meta": {"source": "해양수산부 국립해양조사원 국가해안선조사 「지자체별 해안선 길이」(2025-12-31 기준, 공공데이터포털 15083949)와 「해안선」 SHP(15083948)",
+json.dump({"meta": {"source": "해양수산부 국립해양조사원 국가해안선 조사 「지자체별 해안선 길이」(2025-12-31 기준, 공공데이터포털 15083949)와 「해안선」 SHP(15083948)",
                     "asof": "2025-12-31", "built": datetime.date.today().isoformat(), "n_official": len(official), "n_units_1km": len(coastal),
                     "unassigned_km": other[2], "split": log,
                     "note": "official = 공식 표의 값. split = 공식 표의 시·구 값을 Atlas 단위에 나눠 실은 값(해안선 조각을 가장 가까운 단위에 배정, 합은 공식 값과 같음). 해안선은 약최고고조면 기준이며 하천 구간과 방조제 안쪽 호수는 들어가지 않는다"},

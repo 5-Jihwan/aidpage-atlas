@@ -12,7 +12,7 @@ demo = json.load(open(inp("data", "ref", "sgg_demo.json"), encoding="utf-8"))["s
 rz = json.load(open(inp("data", "ref", "riskzone_by_sgg.json"), encoding="utf-8"))["by_sgg"]  # build_riskzone.py
 geo = json.load(open(f"{ROOT}/data/admin/kr_sgg.geojson", encoding="utf-8"))
 polys = {f["properties"]["code"]: shape(f["geometry"]) for f in geo["features"]}
-# 해안 판정: 국립해양조사원 국가해안선조사(2025-12-31 기준)에서 해안선이 있는 시·군·구 (build_coastline.py).
+# 해안 판정: 국립해양조사원 국가해안선 조사(2025-12-31 기준)에서 해안선이 있는 시·군·구 (build_coastline.py).
 # 통합시·개편 구처럼 공식 표의 값을 나눠 실은 곳은 1 km 미만이면 경계 파일 오차로 본다(창원 의창구 0.1 km).
 # 옛 규칙(전국 경계 외곽선과 5 km 넘게 접촉·위도 37.9° 미만)은 속초·고성·양양을 빠뜨리고 파주(하천 구간)·안산 상록구(시화호)를 넣었다.
 coast = json.load(open(inp("data", "ref", "coastline_sgg.json"), encoding="utf-8"))["sgg"]

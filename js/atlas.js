@@ -1,6 +1,6 @@
 /* AidPage Atlas 화면 로직 — 10-14 atlas.html 인라인 스크립트에서 분리(500줄 규칙). fetch 경로는 문서 기준이라 그대로. */
-import { DICT } from './i18n.js?v=20261229a';
-import { UI, ICON, COL, TN_EN, INST, INST_MAIN, TRAITS, UPPER_EN, RULE_EN, SRC_EN, LAB_EN, EV_EN } from './atlas_i18n.js?v=20261229a';
+import { DICT } from './i18n.js?v=20261229b';
+import { UI, ICON, COL, TN_EN, INST, INST_MAIN, TRAITS, UPPER_EN, RULE_EN, SRC_EN, LAB_EN, EV_EN } from './atlas_i18n.js?v=20261229b';
 const V = '20260912a';
 /* ── UI strings (ko/en) ── */
 
@@ -158,8 +158,8 @@ const bar = (l, v, thr, fmt, opts = {}) => {
 function primaryWhy(s) {
   const m = s.metrics || {};
   if (s.lean) return T('why.lean', { top: tn(s.lean.type), r: Math.round(s.lean.r * 100), list: Object.entries(s.lean.cand || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${tn(k)} ${Math.round(v * 100)}%`).join(' · ') });
-  if (s.primary === '물') return s.basis === 'zone' ? T('why.water.zone', { v: num(m.rzf, 1) }) : T('why.water', { v: pct(m.flood_r), t: pct(TH.flood_r) });
-  if (s.primary === '산') return s.basis === 'zone' ? T('why.mt.zone') : T(s.basis === 'slope' ? 'why.mt.slope' : m.slope >= TH.slope ? 'why.mt.both' : 'why.mt', { v: pct(m.ls_r), s: num(m.slope, 1), t: pct(TH.ls_r), st: num(TH.slope, 1) });
+  if (s.primary === '물') return s.basis === 'zone' ? T('why.water.zone', { n: (m.rz_t || {})['001'] || 0, v: num(m.rzf, 2) }) : T('why.water', { v: pct(m.flood_r), t: pct(TH.flood_r) });
+  if (s.primary === '산') return s.basis === 'zone' ? T('why.mt.zone', { n: (m.rz_t || {})['002'] || 0, v: num(m.rzc, 2) }) : T(s.basis === 'slope' ? 'why.mt.slope' : m.slope >= TH.slope ? 'why.mt.both' : 'why.mt', { v: pct(m.ls_r), s: num(m.slope, 1), t: pct(TH.ls_r), st: num(TH.slope, 1) });
   if (s.primary === '바다') return T('why.sea', { km: num(m.coast_km, 1) }) + (m.coast_basis === 'split' ? T('why.sea.split') : '') + (m.rzs ? T('why.sea.rz', { v: num(m.rzs, 1) }) : T('why.sea.p'));
   return '';
 }
@@ -255,26 +255,29 @@ const dlMail = () => `mailto:${DL_TO}?subject=${encodeURIComponent(`[AidPage Atl
 /* 막대 근거 한 줄(docs/61, 10-14): 공인 기준이 시군구 값에 바로 맞는 지표는 기준과 해당 여부, 법이 '지정·기록'만 정한 지표는 그 사실,
    기준이 없는 지표는 "공인 기준 없음 · 전국 값"을 쓴다. 출처는 짧게, 자세한 조문은 방법 보기/docs/61. */
 const NAT = Ty.meta.nat || {};   // 전국 합산 비교값 — build_types.py가 같은 자료로 계산(meta.nat)
+const CVF = (Ty.meta.coverage || {}).flood || {};   // 받아 둔 침수 기록의 범위(build_types.py COVERAGE)
+const FY = () => L === 'en' ? (CVF.years || '').replace('~', '–') : (CVF.years || '');
 const NOLS = s => ((Ty.meta.coverage || {}).landslide?.no_data_sido || []).includes(String(s.sido));   // 산사태 기록 자료에 지점이 없는 시도
 function refOf(k, m, s) {
   const pc = v => (v * 100).toFixed(1) + '%', en = L === 'en';
   switch (k) {
     case 'flood_r': { const seoul = s.sido === '11', cv = (Ty.meta.coverage || {}).flood || {}, part = cv.total ? `${num(cv.got)}/${num(cv.total)}` : '';
-      const src = seoul ? (en ? 'Seoul flood-trace maps 2010–2025' : '서울시 침수흔적도 2010~2025년') : (en ? `national flood-trace maps, ${part} records collected so far` : `행안부 침수흔적도 전국판 ${part}건만 받은 상태`);
+      const src = seoul ? (en ? 'Seoul flood-trace maps 2010–2025' : '서울시 침수흔적도 2010~2025년') : (en ? `national flood-trace maps, ${part} records collected so far${cv.years ? ', ' + FY() : ''}` : `행안부 침수흔적도 전국판 ${part}건${cv.years ? `(${cv.years}년)` : ''}만 받은 상태`);
       return m.flood_r > 0 ? { t: (en ? 'Flood traces on record' : '침수흔적 기록 있음') + ` <small>(${en ? 'Natural Disaster Countermeasures Act art. 21②' : '자연재해대책법 제21조②'} · ${src})</small>`, hit: 1 }
         : { t: (en ? 'No flood trace in the data collected — not the same as safe' : '받은 자료에 침수흔적 기록 없음 — 안전하다는 뜻은 아님') + ` <small>(${src})</small>` }; }
     case 'ls_r': { const n = en ? ' · statutory designations score each slope on site; there is no threshold for a municipal share' : ' · 법정 판정(산사태취약지역, 급경사지 붕괴위험지역)은 비탈면마다 현장에서 정함. 시군구 비율 기준은 없음';
       if (NOLS(s)) return { t: en ? 'No landslide data — this source has no points for Seoul, Busan or Incheon' : '산사태 기록 자료 없음 — 이 자료에는 서울·부산·인천 지점이 없음' };
       return m.ls_r > 0 ? { t: (en ? 'Landslide on record, 2020–2023' : '2020~2023년 산사태 발생 기록 있음') + `<small>${n}</small>`, hit: 1 } : { t: (en ? 'No landslide on record for 2020–2023 — earlier events are not in this source, and this is not the same as safe' : '2020~2023년 산사태 발생 기록 없음 — 그 전 기록은 이 자료에 없고, 안전하다는 뜻도 아님') + `<small>${n}</small>` }; }
     case 'slope': return { t: en ? 'A statutory steep slope is defined per slope face (34° or steeper, with height and length conditions), so it is not comparable to a municipal average' : '법정 급경사지는 비탈면 하나에 대한 기준(경사 34° 이상, 높이·길이 요건 포함)이라 시군구 평균과 견주지 않음 <small>(급경사지법 시행령 제2조)</small>' };
-    case 'rzf': { const n = (m.rz_flood || 0), rl = ((m.rz_rel || {})['001'] || 0);
-      if (n) return { t: en ? `${n} flood-risk improvement zone(s) currently designated <small>(Natural Disaster Countermeasures Act art. 12${rl ? `; ${rl} earlier zone(s) released after works` : ''})</small>` : `침수위험지구 현재 <b>${n}곳</b> 지정 <small>(자연재해대책법 제12조 자연재해위험개선지구${rl ? ` · 과거 지정 ${rl}곳은 정비 뒤 해제` : ''})</small>`, hit: 1 };
-      return { t: en ? `No flood-risk zone currently designated${rl ? ` <small>(${rl} earlier zone(s) released after works)</small>` : ''}` : `현재 지정된 침수위험지구 없음${rl ? ` <small>(과거 지정 ${rl}곳은 정비가 끝나 해제)</small>` : ''}` }; }
+    case 'rzf': case 'rzc': { const c = k === 'rzf' ? '001' : '002', n = (m.rz_t || {})[c] || 0, rl = (m.rz_rel || {})[c] || 0, zk = k === 'rzf' ? (en ? 'flood-risk' : '침수위험지구') : (en ? 'collapse-risk' : '붕괴위험지구');
+      if (n) return { t: en ? `${n} ${zk} improvement zone(s) currently designated <small>(Natural Disaster Countermeasures Act art. 12${rl ? `; ${rl} earlier zone(s) released after works` : ''})</small>` : `${zk} 현재 <b>${n}곳</b> 지정 <small>(자연재해대책법 제12조 자연재해위험개선지구${rl ? ` · 과거 지정 ${rl}곳은 정비 뒤 해제` : ''})</small>`, hit: 1 };
+      return { t: en ? `No ${zk} zone currently designated${rl ? ` <small>(${rl} earlier zone(s) released after works)</small>` : ''}` : `현재 지정된 ${zk} 없음${rl ? ` <small>(과거 지정 ${rl}곳은 정비가 끝나 해제)</small>` : ''}` }; }
     case 'e65': { const v = m.e65; if (v == null) return null; const lv = v >= .2 ? (en ? 'super-aged (20%+)' : '초고령사회(20% 이상)') : v >= .14 ? (en ? 'aged (14–20%)' : '고령사회(14~20%)') : (en ? 'ageing (under 14%)' : '고령화사회(14% 미만)');
       return { t: (en ? 'Reference: ' : '기준: ') + `<b>${lv}</b> <small>(${en ? 'the 14% and 20% bands are the ones the Basic Pension Act Enforcement Decree, annex 2, uses for a municipality’s share of residents aged 65+' : '14%·20% 구간은 기초연금법 시행령 별표 2가 지방자치단체 노인인구 비율에 쓰는 구분'})</small>`, hit: v >= .2 }; }
     case 'foreign_r': { if (m.foreign_r == null) return null; const hit = m.foreign_conc;
       if (hit == null) return { t: en ? 'Reference: MOIS counts a district as a foreign-resident concentration area at 10,000+ or 5%+ of population' : '참고: 행정안전부 외국인주민 집중거주지역 기준은 1만 명 이상 또는 인구의 5% 이상' };
-      return { t: (hit ? (en ? '<b>Meets</b> ' : '<b>해당</b> ') : (en ? 'Below ' : '미해당 ')) + (en ? 'the MOIS foreign-resident concentration area line (10,000+ or 5%+ of population)' : '외국인주민 집중거주지역 기준(1만 명 이상 또는 인구의 5% 이상)') + ` <small>(${en ? 'MOIS statistics as of 2024-11-01; includes naturalised citizens and their children' : '행정안전부 2024-11-01 기준 통계 · 귀화자와 그 자녀 포함'})</small>`, hit }; }
+      const cw = s.social_city ? (en ? 'as a whole city, ' : `${s.social_city} 전체로 `) : '', cn = s.social_city ? (en ? 'the official count takes a multi-district city as one unit; ' : '공식 집계는 통합시를 시 하나로 셈 · ') : '';   // 통합시의 구는 시 전체로 판정(build_vuln.py)
+      return { t: (hit ? (en ? `<b>Meets</b> ${cw}` : `<b>${cw}해당</b> `) : (en ? `Below ${cw}` : `${cw}미해당 `)) + (en ? 'the MOIS foreign-resident concentration area line (10,000+ or 5%+ of population)' : '외국인주민 집중거주지역 기준(1만 명 이상 또는 인구의 5% 이상)') + ` <small>(${cn}${en ? 'MOIS statistics as of 2024-11-01; includes naturalised citizens and their children' : '행정안전부 2024-11-01 기준 통계 · 귀화자와 그 자녀 포함'})</small>`, hit }; }
     case 'dens': return { t: en ? 'Reference: a Degree of Urbanisation urban centre is a cluster of contiguous 1 km² grid cells with 1,500+ inhabitants per km² and 50,000+ inhabitants in total; it is not comparable with a district-wide average <small>(endorsed by the UN Statistical Commission 2020; Eurostat et al. 2021)</small>' : '참고: 도시화 정도(DEGURBA)의 도시 중심은 1 km² 격자에서 1,500명/km² 이상인 칸이 이어지고 그 인구 합이 5만 명 이상인 곳입니다. 시·군·구 평균 밀도와는 단위가 다릅니다 <small>(UN 통계위원회 2020 승인 · Eurostat 외 2021)</small>' };
     default: if (NAT[k] == null || m[k] == null) return null;
       { const x = m[k] / NAT[k], xr = x >= 0.95 && x <= 1.05 ? (en ? 'about the same as' : '비슷') : (en ? `${x.toFixed(1)}× ` : `의 ${x.toFixed(1)}배`);
@@ -309,7 +312,7 @@ function card(r) {
       <h3>${T('why')} <small>${T('why.s')}</small></h3>
       <div class="dxbars">
         <div class="grp">${T('g.nat')}</div>
-        ${bar(T('m.flood'), m.flood_r, TH.flood_r, pct, rb('flood_r', m, s))}${bar(T('m.ls'), NOLS(s) ? null : m.ls_r, TH.ls_r, pct, rb('ls_r', m, s))}${bar(T('m.slope'), m.slope, TH.slope, v => v == null ? '—' : num(v, 1) + '°', rb('slope', m, s))}${bar(T('m.rzf'), m.rzf, TH.rzf, v => v == null ? '—' : num(v, 1) + '/100km²', rb('rzf', m, s))}
+        ${bar(T('m.flood'), m.flood_r, TH.flood_r, pct, rb('flood_r', m, s))}${bar(T('m.ls'), NOLS(s) ? null : m.ls_r, TH.ls_r, pct, rb('ls_r', m, s))}${bar(T('m.slope'), m.slope, TH.slope, v => v == null ? '—' : num(v, 1) + '°', rb('slope', m, s))}${bar(T('m.rzf'), m.rzf, TH.rzf, v => v == null ? '—' : num(v, 2) + '/100km²', rb('rzf', m, s))}${bar(T('m.rzc'), m.rzc, TH.rzc_pos, v => v == null ? '—' : num(v, 2) + '/100km²', { ...rb('rzc', m, s), tl: T('p25.pos') })}
         <div class="grp">${T('g.ppl')}</div>
         ${bar(T('m.e65'), m.e65, TH.e65, pct, rb('e65', m, s))}${bar(T('m.ealone'), m.ealone, TH.ealone, pct, rb('ealone', m, s))}${bar(T('m.single'), m.single, TH.single, pct, rb('single', m, s))}${bar(T('m.dens'), m.dens, TH.dens, v => v == null ? '—' : num(v) + '/km²', rb('dens', m, s))}${bar(T('m.foreign'), m.foreign_r, TH.foreign_r, pct, rb('foreign_r', m, s))}${bar(T('m.dis'), m.disabled_r, TH.disabled_r, pct, rb('disabled_r', m, s))}${bar(T('m.basic'), m.basic_r, TH.basic_r, pct, rb('basic_r', m, s))}
         <div class="grp">${T('g.soc', { k: esc(KD(s.social_kind || s.kind)) })}</div>
@@ -376,6 +379,7 @@ function showCover(sc) {
     <div class="stat"><div><b>${c.rows.length}</b>${T('sgg')}</div>${sd ? `<div><b>${num(sd.pop)}</b>${T('pop')}</div>` : ''}<div><b>${c.rows.filter(r => seen.has(r.code)).length}/${c.rows.length}</b>${T('seenn')}</div></div>
     ${sd ? stack(sd.primary_pct, 'st.prim', primCol) + stack(sd.social_pct, 'st.soc', k => k === '—' ? COL.none : COL[k]) + stack(sd.secondary_pct, 'st.sec', secCol) : `<p class="fine">${T('nodist')}</p>`}
     <p class="fine" style="margin:12px 0 0">${T('cov.note')}</p>
+    ${sc !== '11' && CVF.by_sido ? `<p class="fine" style="margin:8px 0 0">${T('cov.flood', { got: num(CVF.got), total: num(CVF.total), fy: FY(), n: num(CVF.by_sido[sc] || 0) })}</p>` : ''}
     ${sc === '11' ? `<p class="fine" style="margin:8px 0 0">${T('cov.seoul', { min: pct(Math.min(...c.rows.map(r => r.m.flood_r))), t: pct(TH.flood_r) })}</p>` : ['26', '28'].includes(sc) ? `<p class="fine" style="margin:8px 0 0">${T('cov.nols')}</p>` : ''}
     <div class="dxcards">${c.rows.map(r => `<button type="button" class="${isLean(r) ? 'lean' : ''}" data-c="${r.code}" style="--c:${COL[r.s.primary]}"><i></i>${ICON[r.s.primary]} ${esc(nm(r))}${r.s.social ? ' ' + ICON[r.s.social] : ''}</button>`).join('')}</div>
     ${SD && SD.meta && SD.meta.caveats && L === 'ko' ? `<div class="cav">${SD.meta.caveats.map(x => '· ' + esc(x)).join('<br>')}</div>` : ''}</div>`;
@@ -495,7 +499,7 @@ function focusMap(code, quiet = false) {
 function buildDict() {
   $('#dictT').innerHTML = ['물', '산', '바다', '교통', '화재', ...TRAITS].map(k => `<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${COL[k] || COL.trait};margin-right:6px;vertical-align:-1px"></span>${ICON[k]} ${tn(k)}</td><td>${esc(D(k))}</td></tr>`).join('')
     + `<tr><td>${T('d.lean')}</td><td>${esc(D('basis.lean'))}</td></tr><tr><td>${T('d.faint')}</td><td>${esc(D('basis.faint'))}</td></tr><tr><td>${T('d.bold')}</td><td>${T('d.bold.d')}</td></tr><tr><td>${T('d.zone')}</td><td>${esc(D('basis.zone'))}</td></tr><tr><td>${T('d.complex')}</td><td>${esc(D('complex'))}</td></tr><tr><td>${ICON['마름']} ${tn('마름')}</td><td>${T('d.dry.d')}</td></tr><tr><td>${T('d.edge')}</td><td>${esc(D('edge'))}</td></tr>`;
-  $('#dictFoot').innerHTML = T('dict.foot', { w: rows.filter(r => (r.s.hazards || []).includes('물')).length, mt: rows.filter(r => (r.s.hazards || []).includes('산')).length });
+  $('#dictFoot').innerHTML = T('dict.foot', { got: num(CVF.got), total: num(CVF.total), fy: FY(), w: rows.filter(r => (r.s.hazards || []).includes('물')).length, mt: rows.filter(r => (r.s.hazards || []).includes('산')).length });
 }
 $('#unitBtn').addEventListener('click', () => { $('#unitBody').innerHTML = T('unit.body'); $('#unitDlg').showModal(); }); $('#unitX').addEventListener('click', () => $('#unitDlg').close());
 $('#dictBtn').addEventListener('click', () => $('#dict').showModal()); $('#dictX').addEventListener('click', () => $('#dict').close());
