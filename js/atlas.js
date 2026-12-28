@@ -261,7 +261,8 @@ function refOf(k, m, s) {
     default: if (NAT[k] == null || m[k] == null) return null;
       { const x = m[k] / NAT[k], xr = x >= 0.95 && x <= 1.05 ? (en ? 'about the same as' : '비슷') : (en ? `${x.toFixed(1)}× ` : `의 ${x.toFixed(1)}배`);
         const nat = k === 'traffic_r' ? num(NAT[k], 1) + (en ? '/100k' : '명/10만') : pc(NAT[k]);
-        const tail = k === 'traffic_r' ? (en ? ' <small>(serious = ≥3 weeks of treatment; differs from the international MAIS3+ definition)</small>' : ' <small>(중상 = 3주 이상 치료 진단 · 국제 기준과 다름)</small>') : '';
+        const city = k === 'traffic_r' && s.social_city ? (en ? `${s.social_city} city-wide figure · ` : `${s.social_city} 전체 값 · `) : '';
+        const tail = k === 'traffic_r' ? (en ? ` <small>(${city}2025 only · counted where the crash happened · serious = first diagnosis of ≥3 weeks of treatment, Traffic Safety Act Enforcement Decree annex 3-2; differs from the international MAIS3+ definition)</small>` : ` <small>(${city}2025년 한 해 · 사고가 난 곳 기준 · 중상 = 최초 진단 3주 이상 치료, 교통안전법 시행령 별표 3의2 · 국제 기준과 다름)</small>`) : '';
         return { t: en ? `No official threshold · ${xr.startsWith('about') ? xr + ' the national ' + nat : xr + 'the national ' + nat} (same data)${tail}` : `공인 기준 없음 · 전국 ${nat}${xr === '비슷' ? (k === 'traffic_r' ? '과 비슷' : '와 비슷') : xr}(같은 자료)${tail}` }; }
   }
 }
@@ -283,7 +284,7 @@ function card(r) {
       ${specHtml(r)}
       <div class="types">
         <div class="tybox ${s.lean ? 'lean' : ''}" style="--tc:${tc}"><div class="k">${T('b.nat')}</div><div class="v"><span class="big"><i>${ICON[s.primary]}</i>${tn(s.primary)}</span>${leanFlag(s)}${s.bold ? `<span class="ty-flag bold" title="${esc(T('b.bold.t'))}">${T('b.bold')}</span>` : ''}${s.basis === 'zone' ? `<span class="ty-flag basis" title="${esc(D('basis.zone'))}">${T('b.zone')}</span>` : ''}${s.complex ? `<span class="ty-flag" title="${esc(D('complex'))}">${T('b.complex')}</span>` : ''}${dryN(s) ? `<span class="ty-flag tag" title="${esc(T('b.dry.t', { n: dryN(s) }))}">${ICON['마름']} ${tn('마름')}</span>` : ''}${s.edge && s.edge.length ? `<span class="ty-flag edge" title="${esc(T('b.edge.t', { l: s.edge.map(tn).join(', ') }))}">${T('b.edge', { n: s.edge.length })}</span>` : ''}</div><div class="d">${primaryWhy(s)}${whyMore(r, s)}</div>${hz}</div>
-        <div class="tybox" style="--tc:${s.social ? COL[s.social] : COL.none}"><div class="k">${T('b.soc')}</div><div class="v ${s.social ? '' : 'none'}"><span class="big">${s.social ? `<i>${ICON[s.social]}</i>${tn(s.social)}` : T('b.none')}</span></div><div class="d">${s.social ? T('why.soc', { v: num(m.traffic_r), k: s.kind, t: num(s.social_q?.traffic_r) }) : T('why.soc.no', { v: num(m.traffic_r), k: s.kind, t: num(s.social_q?.traffic_r) })}</div></div>
+        <div class="tybox" style="--tc:${s.social ? COL[s.social] : COL.none}"><div class="k">${T('b.soc')}</div><div class="v ${s.social ? '' : 'none'}"><span class="big">${s.social ? `<i>${ICON[s.social]}</i>${tn(s.social)}` : T('b.none')}</span></div><div class="d">${s.social ? T('why.soc', { v: num(m.traffic_r), k: s.social_kind || s.kind, t: num(s.social_q?.traffic_r) }) : T('why.soc.no', { v: num(m.traffic_r), k: s.social_kind || s.kind, t: num(s.social_q?.traffic_r) })}</div></div>
       </div>
       <div class="traits"><div class="k">${T('tr.k')}</div>${traits}</div>
       ${thrHtml(r)}
@@ -293,7 +294,7 @@ function card(r) {
         ${bar(T('m.flood'), m.flood_r, TH.flood_r, pct, rb('flood_r', m, s))}${bar(T('m.ls'), m.ls_r, TH.ls_r, pct, rb('ls_r', m, s))}${bar(T('m.slope'), m.slope, TH.slope80, v => v == null ? '—' : num(v, 1) + '°', { tl: T('p20'), ...rb('slope', m, s) })}${bar(T('m.rzf'), m.rzf, TH.rzf, v => v == null ? '—' : num(v, 1) + '/100km²', rb('rzf', m, s))}
         <div class="grp">${T('g.ppl')}</div>
         ${bar(T('m.e65'), m.e65, TH.e65, pct, rb('e65', m, s))}${bar(T('m.ealone'), m.ealone, TH.ealone, pct, rb('ealone', m, s))}${bar(T('m.single'), m.single, TH.single80, pct, { tl: T('p20'), ...rb('single', m, s) })}${bar(T('m.dens'), m.dens, TH.dens, v => v == null ? '—' : num(v) + '/km²', rb('dens', m, s))}${bar(T('m.foreign'), m.foreign_r, TH.foreign_r, pct, rb('foreign_r', m, s))}${bar(T('m.dis'), m.disabled_r, TH.disabled_r, pct, rb('disabled_r', m, s))}${bar(T('m.basic'), m.basic_r, TH.basic_r, pct, rb('basic_r', m, s))}
-        <div class="grp">${T('g.soc', { k: esc(s.kind) })}</div>
+        <div class="grp">${T('g.soc', { k: esc(s.social_kind || s.kind) })}</div>
         ${bar(T('m.traffic'), m.traffic_r, s.social_q?.traffic_r, v => num(v), rb('traffic_r', m, s))}<div class="bar na"><span class="l">${T('m.fire')}</span><span class="n">${T('wait')}</span><span class="t"><i></i></span></div>
       </div>
       <p class="refnote">${L === 'en' ? '"Top 25%" is a position in the national distribution, not a safety standard, and can shift when other places change. Each line under a bar cites the law, agency definition or national value it rests on; where none exists it says so.' : '"상위 25%"는 전국 분포 안의 위치일 뿐 안전 기준을 넘었다는 뜻이 아니며, 다른 지역 값이 바뀌면 달라질 수 있습니다. 막대 아래 줄은 법령·기관 정의·전국 값 중 근거가 있는 것을 밝히고, 없으면 없다고 씁니다.'}</p>

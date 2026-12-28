@@ -70,7 +70,7 @@ def main() -> int:
 
     def unit_spec(units, skip=()):
         THm, SDm = thresholds(units)
-        om = {r["code"]: classify({v: (None if r[v] is None else float(r[v])) for v in METRICS}, THm, SDm, r["kind"], int(r["coastal"])) for r in units}
+        om = {r["code"]: classify({v: (None if r[v] is None else float(r[v])) for v in METRICS}, THm, SDm, r["kind"], int(r["coastal"]), r.get("skind")) for r in units}
         for t in om.values():
             if t.get("lean"):
                 t["lean"]["deg"] = "근접" if t["lean"]["r"] >= 0.5 else "희미"

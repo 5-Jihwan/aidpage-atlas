@@ -40,6 +40,7 @@ for r in rows:
     for k in ("foreign_r", "disabled_r", "basic_r"): r[k] = vv.get(k)
     ss = social.get(r["code"], {})
     for k in ("traffic_r", "fire_r"): r[k] = ss.get(k)
+    r["skind"] = ss.get("kind") or r["kind"]; r["scity"] = ss.get("traffic_city")
 N = len(rows)
 CODES = [r["code"] for r in rows]
 MV = {r["code"]: {v: (None if r[v] is None else float(r[v])) for v in METRICS} for r in rows}
@@ -59,7 +60,7 @@ def thresholds(sample_rows, q=75, q80=80):
     # 사회 위해(교통) 임계 = 같은 행정유형 안의 p75·sd — build_types는 sgg_social.json의 고정값을 읽지만 여기서는 표본에서 다시 구해 classify()의 전역(SOC_TH)에 주입
     soc_th = {"traffic_r": {}, "fire_r": {}}
     for kind in ("시", "군", "구"):
-        v = [float(r["traffic_r"]) for r in sample_rows if r["kind"] == kind and r["traffic_r"] is not None]
+        v = list({r.get("scity") or r["code"]: float(r["traffic_r"]) for r in sample_rows if (r.get("skind") or r["kind"]) == kind and r["traffic_r"] is not None}.values())
         if v: soc_th["traffic_r"][kind] = {"p75": pct(v, q), "sd": float(np.std(v))}
     ns["SOC_TH"] = soc_th
     return TH, SD
@@ -73,7 +74,7 @@ def run(sample_rows=None, q=75, q80=80, drop=(), lean_cut=0.5, metrics_override=
     for r in rows:
         m = dict(MV[r["code"]]) if metrics_override is None else dict(metrics_override[r["code"]])
         for d in drop: m[d] = 0.0 if m.get(d) is not None else None
-        t = classify(m, TH, SD, r["kind"], int(r["coastal"]))
+        t = classify(m, TH, SD, r["kind"], int(r["coastal"]), r.get("skind"))
         if t.get("lean"):
             t["lean"]["deg"] = "근접" if t["lean"]["r"] >= lean_cut else "희미"
         out[r["code"]] = t
@@ -164,7 +165,7 @@ for name, drop in [("침수 이력 제외", ("flood_r",)), ("침수위험지구 
     for r in rows:
         m = dict(MV[r["code"]])
         for d in drop: m[d] = 0.0 if m.get(d) is not None else None
-        o[r["code"]] = classify(m, TH, SD, r["kind"], int(r["coastal"]))
+        o[r["code"]] = classify(m, TH, SD, r["kind"], int(r["coastal"]), r.get("skind"))
     excl[name] = dict(primary=change_rate(base, o, key_primary), primary_basis=change_rate(base, o, key_primary_basis), traits_j=traits_jacc(base, o), dist=dict(Counter(key_primary(t) for t in o.values())))
     print(f"  {name:14s} 주 {excl[name]['primary']:.2f}  주+근거 {excl[name]['primary_basis']:.2f}  특징J {excl[name]['traits_j']:.2f}  {excl[name]['dist']}")
 report["variable_exclusion"] = excl
@@ -192,7 +193,7 @@ for city, gs in groups.items():
     for k, v in m.items(): fake[k] = v
     merged_rows.append(fake); merged_metrics[fake["code"]] = m
 THm, SDm = thresholds(merged_rows)
-om = {r["code"]: classify({v: (None if r[v] is None else float(r[v])) for v in METRICS}, THm, SDm, r["kind"], int(r["coastal"])) for r in merged_rows}
+om = {r["code"]: classify({v: (None if r[v] is None else float(r[v])) for v in METRICS}, THm, SDm, r["kind"], int(r["coastal"]), r.get("skind")) for r in merged_rows}
 # 비교: 구 → 소속 시의 결과와 대조
 agree = []; changed = []
 for city, gs in groups.items():

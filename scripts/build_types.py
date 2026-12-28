@@ -74,7 +74,7 @@ def exceed(v, thr, sd):
     return (v - thr) / sd if sd > 0 else 0.0
 
 
-def classify(m, th, sd, kind, coastal):
+def classify(m, th, sd, kind, coastal, skind=None):  # skind = 교통 값을 견줄 집단(통합시의 구는 '시')
     """m: dict(flood_r, ls_r, slope, e65, ealone, single, dens, rzf, rzo). th: p75 thresholds. sd: std per metric.
     rzf/rzo = 침수위험개선지구·기타(붕괴 등) 지구 수 / 100km² (시군구만; 행정동은 0). 반환 dict(primary, secondary, complex, bold, edge, hazards, scores)"""
     haz = {}; basis = None
@@ -157,7 +157,7 @@ def classify(m, th, sd, kind, coastal):
     # v1.3: 임계 = 같은 행정유형(군/시/구) 내 p75 (docs/14 §8 (e), KIPA 2017 동일유형 내 상대등급)
     soc = {}; soc_q = {}
     for k, nm_ in SOCIAL:
-        q = (SOC_TH.get(k) or {}).get(kind) or {}
+        q = (SOC_TH.get(k) or {}).get(skind or kind) or {}
         if m.get(k) is None or not q.get("p75"): continue
         soc_q[k] = q["p75"]
         if m[k] >= q["p75"]: soc[nm_] = (m[k] - q["p75"]) / (q.get("sd") or 1.0)
@@ -193,6 +193,7 @@ for r in rows:  # 위험개선지구 밀도(/100km²) — 절대 개수는 면�
     for k in ("foreign_r", "disabled_r", "basic_r"): r[k] = vv.get(k)
     ss = social.get(r["code"], {})
     for k in ("traffic_r", "fire_r"): r[k] = ss.get(k)
+    r["skind"] = ss.get("kind") or r["kind"]; r["scity"] = ss.get("traffic_city")
 M = {v: [float(r[v]) for r in rows if r[v] is not None] for v in METRICS}
 TH = {v: pct(M[v]) for v in METRICS}
 TH["slope80"] = pct(M["slope"], 80); TH["single80"] = pct(M["single"], 80)  # v1.1
@@ -204,9 +205,9 @@ sgg_out, pair, prim_cnt, cross = {}, Counter(), Counter(), defaultdict(Counter)
 for r in rows:
     code = r["code"]; m = {v: (None if r[v] is None else float(r[v])) for v in METRICS}
     z = rz.get(code, {}); fl = int(z.get("flood", 0)); other = int(z.get("n", 0)) - fl
-    t = classify(m, TH, SD, r["kind"], int(r["coastal"]))
+    t = classify(m, TH, SD, r["kind"], int(r["coastal"]), r["skind"])
     upper = f"{r['kind']}·{'해안' if int(r['coastal']) else '내륙'}"
-    sgg_out[code] = dict(name=r["name"], sido=idx.get(code, {}).get("sido", r["sido"][:2] if r["sido"] else ""), kind=r["kind"], upper=upper, **t, label=label(t),
+    sgg_out[code] = dict(name=r["name"], sido=idx.get(code, {}).get("sido", r["sido"][:2] if r["sido"] else ""), kind=r["kind"], social_kind=r["skind"], social_city=r["scity"], upper=upper, **t, label=label(t),
                          metrics=dict(flood_r=m["flood_r"], ls_r=m["ls_r"], slope=round(m["slope"], 2), e65=m["e65"], ealone=m["ealone"], single=m["single"], dens=m["dens"], rz_flood=fl, rz_other=other, rzf=round(m["rzf"], 2), rzo=round(m["rzo"], 2), rz_t=z.get("t", {}), rz_rel=z.get("rel", {}), rzc=round(m["rzc"], 2), rzs=round(m["rzs"], 2), rzd=round(m["rzd"], 2), foreign_r=m["foreign_r"], disabled_r=m["disabled_r"], basic_r=m["basic_r"], traffic_r=m.get("traffic_r"), fire_r=m.get("fire_r"), traffic_q=t.get("social_q", {}).get("traffic_r"), fire_q=t.get("social_q", {}).get("fire_r"), pop=int(float(r["pop"]))))
     pair[(t["primary"], t["secondary"] or "—")] += 1; prim_cnt[t["primary"]] += 1
     cross[t["primary"]][labels.get(code, {}).get("cluster_tag", "?")] += 1
@@ -214,7 +215,7 @@ for r in rows:
 meta = dict(version=VERSION, built=_dt.date.today().isoformat(), unit="sgg", n=len(sgg_out),
             thresholds={k: (round(v, 4) if v is not None else None) for k, v in TH.items()}, fixed_thresholds={"edge_rel": EDGE, "emd_ls_r_floor": 0.02},
             rules={"primary": f"[v1.2/{RZ_MODE}] 물: flood_r≥p75 or 침수위험개선지구밀도(rzf,/100km², 현재 지정된 지구만)≥p75 (basis=history|zone) / 산: ls_r≥p75 or slope≥p80 or 붕괴위험개선지구(rzc, 모드 규칙) (basis=history|zone) / 바다: coastal==1, 강도=해일위험개선지구(rzs, 모드 규칙; 없으면 0=접촉만) — 모드: all=전국p75·z/SD, pos=보유지 p75 초과분만, tag=주 타입 미반영 / 없음→평온; 둘 이상→complex; 표준화 초과치 최강이 주 타입 — 근거: ECRT(Hincks 2023) V9·V12·V13·V14·V18·V22, ESPON-TITAN(Klein 2024), 구주영 2026(위험개선지구=노출), 장경은 2023(경사), Chang 2018(해안)",
-                   "social": "[v1.3] 두 번째 위해 슬롯 — 교통: (사망+중상)/10만 명 ≥ 같은 행정유형(군/시/구) 내 p75, 강도=(값-p75)/유형 내 sd / 화재: 자료 확보 시 동일 / 둘 이상→최강 — 근거: KIPA 2017 동일유형 내 상대등급, docs/14 §8 정규화 비교",
+                   "social": "[v1.3] 두 번째 위해 슬롯 — 교통: (사망+중상)/10만 명 ≥ 같은 행정유형(군/시/구) 내 p75(통합시의 구는 시 전체 값이라 시 문턱과 견줌, social_kind), 강도=(값-p75)/유형 내 sd / 화재: 자료 확보 시 동일 / 둘 이상→최강 — 근거: KIPA 2017 동일유형 내 상대등급, docs/14 §8 정규화 비교",
                    "tags": "[v1.5] 꼬리표 — 마름: 상습가뭄재해지구(위험개선지구 유형 007)가 지금 한 곳 이상 지정된 시군구. 주 타입·복합·근접 판정에 쓰지 않는다. v1.4까지는 주 타입이었으나 해당 지역이 4곳뿐이라 불안정해 내렸다",
                    "traits": "[v1.3] '특징' = 서열 없는 묶음: 노년(e65≥p75 & ealone≥p75)·홀로(single≥p80)·이방(foreign_r≥p75)·돌봄(disabled_r≥p75)·살림(basic_r≥p75)·도심(dens≥p75)·들(kind=='군') 중 해당 전부. 낙인 완화를 위해 '취약·약점'이라 부르지 않는다(사용자 결정 09-05)",
                    "secondary": "[v1.2, 호환용] traits의 첫째(노년→홀로→이방→돌봄→살림→도심→들 고정 순) — 근거: 김강민·황철수 2024·KIPA 2017 재난약자(노년), 박현수·권설아 2024(1인가구), Tocchi 2025 1단 범주(도심·농촌)",
