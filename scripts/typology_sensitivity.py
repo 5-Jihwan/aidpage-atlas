@@ -148,7 +148,7 @@ for b in range(B):
     agree_t.append(np.mean([set(o[c]["traits"]) == set(base[c]["traits"]) for c in in_codes]))
 boot = {k: dict(mean=float(np.mean(v)), p05=float(np.percentile(v, 5)), n=len(orig_p.get(k.split(":")[1], orig_t.get(k.split(":")[1], orig_s.get(k.split(":")[1], set()))))) for k, v in jac.items()}
 for k, v in boot.items():
-    verdict = "매우안정" if v["mean"] >= .85 else "유효" if v["mean"] >= .75 else "불확실" if v["mean"] >= .6 else "해체"
+    verdict = "매우안정" if v["mean"] >= .85 else "유효" if v["mean"] >= .75 else "불확실" if v["mean"] > .5 else "해체"
     print(f"  {k:10s} n={v['n']:3d}  Jaccard={v['mean']:.2f} (5%={v['p05']:.2f})  {verdict}")
 report["bootstrap"] = dict(B=B, per_type=boot, agreement=dict(primary=float(np.mean(agree_p)), primary_basis=float(np.mean(agree_pb)), traits_exact=float(np.mean(agree_t))),
                            kmeans_reference={"내륙 산간 고령(C)": .88, "해안 고령 농어촌": .75, "도심 저위험": .64, "도심 저지대 침수이력": .61, "도농복합 산지": .58})

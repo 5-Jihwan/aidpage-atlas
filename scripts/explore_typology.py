@@ -2,7 +2,6 @@
 import json, os, sys, math
 import numpy as np
 from shapely.geometry import shape
-from shapely.ops import unary_union
 sys.stdout.reconfigure(encoding="utf-8")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paths import AID as ROOT, inp, out  # 격자·경계·대피소는 AidPage 저장소의 공개 자료, 인구·위험개선지구는 이 저장소에서 다시 만든 것
@@ -13,9 +12,10 @@ demo = json.load(open(inp("data", "ref", "sgg_demo.json"), encoding="utf-8"))["s
 rz = json.load(open(inp("data", "ref", "riskzone_by_sgg.json"), encoding="utf-8"))["by_sgg"]  # build_riskzone.py
 geo = json.load(open(f"{ROOT}/data/admin/kr_sgg.geojson", encoding="utf-8"))
 polys = {f["properties"]["code"]: shape(f["geometry"]) for f in geo["features"]}
-# 해안 판정: 전국 합집합의 외곽선과 닿는 시군구 (DMZ 접경도 함께 잡히는 한계 → 위도 37.9 이상 접경은 'border'로 분리)
-nation = unary_union(list(polys.values()))
-outer = nation.boundary
+# 해안 판정: 국립해양조사원 국가해안선조사(2025-12-31 기준)에서 해안선이 있는 시·군·구 (build_coastline.py).
+# 통합시·개편 구처럼 공식 표의 값을 나눠 실은 곳은 1 km 미만이면 경계 파일 오차로 본다(창원 의창구 0.1 km).
+# 옛 규칙(전국 경계 외곽선과 5 km 넘게 접촉·위도 37.9° 미만)은 속초·고성·양양을 빠뜨리고 파주(하천 구간)·안산 상록구(시화호)를 넣었다.
+coast = json.load(open(inp("data", "ref", "coastline_sgg.json"), encoding="utf-8"))["sgg"]
 def km2(g):
     lat = g.centroid.y
     return g.area * 111.32 * 111.32 * math.cos(math.radians(lat))
@@ -39,15 +39,14 @@ for code, d in demo.items():
     ls = sum(1 for x in feats if (x["properties"].get("landslide_hist_n") or 0) > 0)
     slope = np.mean([x["properties"].get("slope_mean") or 0 for x in feats])
     area = km2(g)
-    touch = g.boundary.intersection(outer).length * 111  # km 근사
-    coastal = touch > 5 and g.centroid.y < 37.9
-    border = touch > 5 and g.centroid.y >= 37.9
+    coast_km = (coast.get(code) or {}).get("km", 0)
+    coastal = coast_km >= 1
     name = idx.get(code, {}).get("name", code)
     kind = "구" if name.endswith("구") else "군" if name.endswith("군") else "시"
     r = rz.get(code, {})
     rows.append(dict(code=code, name=name, kind=kind, sido=idx.get(code, {}).get("sido_name", ""),
         pop=d["pop"], area=round(area, 1), dens=round(d["pop"] / max(area, 1), 1), e65=d["e65"], ealone=d["ealone"], single=d["single"],
-        flood_r=round(fl / n, 4), ls_r=round(ls / n, 4), slope=round(float(slope), 2), coastal=int(coastal), border=int(border),
+        flood_r=round(fl / n, 4), ls_r=round(ls / n, 4), slope=round(float(slope), 2), coastal=int(coastal), coast_km=coast_km,
         rz_n=r.get("n", 0), rz_per100=round(r.get("n", 0) / max(area, 1) * 100, 2), shel=shel.get(code, 0), shel_per10k=round(shel.get(code, 0) / max(d["pop"], 1) * 1e4, 2)))
 print(f"rows {len(rows)}")
 import csv
@@ -55,7 +54,7 @@ with open(OUT, "w", newline="", encoding="utf-8") as f:
     w = csv.DictWriter(f, fieldnames=list(rows[0].keys())); w.writeheader(); w.writerows(rows)
 
 def q(v): v = np.array(v, float); return [round(float(np.percentile(v, p)), 3) for p in (10, 25, 50, 75, 90)]
-print("kind:", {k: sum(1 for r in rows if r["kind"] == k) for k in ("시", "군", "구")}, "coastal", sum(r["coastal"] for r in rows), "border", sum(r["border"] for r in rows))
+print("kind:", {k: sum(1 for r in rows if r["kind"] == k) for k in ("시", "군", "구")}, "coastal", sum(r["coastal"] for r in rows))
 for k in ("dens", "e65", "ealone", "flood_r", "ls_r", "slope", "rz_per100", "shel_per10k"):
     print(f"{k:11s} p10/25/50/75/90 = {q([r[k] for r in rows])}")
 print("flood_r==0:", sum(1 for r in rows if r["flood_r"] == 0), " ls_r==0:", sum(1 for r in rows if r["ls_r"] == 0), " rz_n==0:", sum(1 for r in rows if r["rz_n"] == 0))

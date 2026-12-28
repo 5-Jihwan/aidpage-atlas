@@ -6,25 +6,27 @@
 
 규칙 v1.1-20260904 (docs/15 §2-2 기준 4·5·6·7):
   위해(주 타입) — 물: flood_r ≥ p75 또는 침수위험개선지구 밀도(/100km²) ≥ p75 / 산: ls_r ≥ p75 또는 slope ≥ p75 또는 기타 위험개선지구 밀도 ≥ p75 [붕괴 proxy]
-              바다: coastal == 1 [부분 규칙 — 해안 접촉만] / 없으면 평온. 둘 이상 성립 → complex. (첫 실행의 절대 개수 규칙 ≥5·≥3은 면적 큰 군을 전부 '물'로 만들어 폐기)
+              바다: 국가해안선조사에서 해안선이 있는 곳(coastal == 1) [부분 규칙 — 해일·태풍 세기 미반영] / 없으면 평온. 둘 이상 성립 → complex. (첫 실행의 절대 개수 규칙 ≥5·≥3은 면적 큰 군을 전부 '물'로 만들어 폐기)
   행정동 — 같은 규칙, 읍면동 전국 p75. 산사태 이력 p75가 0이라 ls_r 임계 하한 0.02. 위험개선지구는 시군구 자료라 행정동 판정 미사용.
   취약(부 타입) — 노년: e65 ≥ p75 그리고 ealone ≥ p75 / 홀로: single ≥ p75(노년 아님) / 없으면 구조 — 도심: dens ≥ p75 / 들: kind == '군' [proxy]
   굵기(노출) — dens ≥ p75 이면 bold. 경계 — 임계 ±5% 안이면 edge 표기. 상위분류 — 행정유형 × 해안/내륙.
 사분위는 같은 단위 전국(시군구↔시군구, 행정동↔행정동). 순위 숫자 없음. 표준화 초과치로 주 타입 중 최강 선택.
 
-근거 문헌 (docs/16 §1·§3, 2026-09-04 — 규칙별 인용, 논리 변경 없음):
-  위해·취약 분리(주=위해, 부=취약>구조)   Tocchi·Pittore·Polese 2025 NHESS(위해 제외한 취약 원형); Hincks·Carter·Connelly 2023 GEC(ECRT, 위해·노출·취약 3영역 분리)
-  물(침수 이력·침수위험지구 밀도)        ECRT V12·V14(하천홍수·노출 인구); Klein 외 2024 ESPON-TITAN(100년 침수면적 %); 지방정부간 재난관리 차이 2016(재해위험지구 수=발생가능성); 구주영 2026(위험개선지구↑→피해↑ = 노출 대리)
-  산(산사태 이력·경사·기타 지구)         ECRT V13·V22, class 7(산지=산사태); 장경은 외 2023 KIEAE(홍수 민감도에 경사)
-  바다(해안 접촉, 부분 규칙)             ECRT V9·V18; Chang 외 2018 Applied Geography(해안 거주 %·해안 지형) — 해일·태풍 강도 자료 대기
-  노년(65+ & 65+ 1인세대)               김강민·황철수 2024(독거노인·65세 이상); KIPA 2017 메타평가(지역안전지수 취약지표 '재난약자수·고령인구'); Lee 2019 LGS(65+ %)
-  홀로(1인세대)                          박현수·권설아 2024(1인가구 비율 B=1.18, 계층 최강 설명변수)
-  도심(인구밀도) · 굵기(노출=밀도)       Tocchi 2025 1단 범주(도시화·인구 규모); ECRT 노출 축(위해 구역 안 인구·인프라); Lee 2019(빈도×규모 노출 유형)
-  들('군' 근사)                          Tocchi 2025 농촌 원형; Chang 2018 1차산업 고용 — 농가·어가 비율로 교체 예정
-  전국 p75 상대 임계 · 경계 ±5%          장경은 외 2023(등분위 5등급); KIPA 2017(동일유형 내 상대등급); Tate 2012(임계·변환 민감도 → 경계 표기)
-  복합(위해 2개 이상)                    ESPON 위해 상호작용; ECRT class 1·3(다중 위해)
-  가중합 지수·순위 금지                  Spielman 외 2020; Greco 외 2019; Cutter 외 2003 원저자 결론(프로파일 해석)
-  '기록 없음 ≠ 안전'                     침수흔적도 성격; ECRT class 8("위해 온화"도 클래스로 명명)
+근거와 선례 (2026-12-29 원문 대조 뒤 고침 — 문헌이 말한 범위까지만 적는다):
+  위해와 취약을 따로 적기        Tocchi·Pittore·Polese 2025 NHESS(위해를 뺀 취약 원형). Hincks·Carter·Connelly 2023 GEC(ECRT)는 위해·노출·취약 지표를 함께 군집한 분류라 '분리'의 근거로는 쓰지 않는다
+  물(침수 기록·침수위험지구)    ECRT V12·V14(하천홍수·노출 인구); Klein 외 2024 ESPON-TITAN; 유은지·엄영호 2017 지방정부연구 20(4)(재해위험지구 수를 발생 가능성 변수로 씀)
+  산(산사태 기록·경사·붕괴위험지구) ECRT V13·V22, class 7(산지=산사태). 시군구 평균 경사에 문턱을 둔 법령·지침은 찾지 못했다(급경사지법 시행령 제2조의 34도는 비탈면 하나의 기준)
+  바다(해안선이 있는 곳, 부분 규칙) 해안선 = 약최고고조면에서 육지와 해수면의 경계(해양조사와 해양정보 활용에 관한 법률 제8조①3). 자료는 국립해양조사원 국가해안선조사(2025-12-31 기준).
+                                 바다와 닿는 행정구역을 해안으로 치는 선례: NOAA Coastal Shoreline Counties, Eurostat 해안 지역 유형(규정 (EU) 2017/2391)
+  노년                           기초연금법 시행령 별표 2(지방자치단체 노인인구 비율 14%·20% 구간); 김강민·황철수 2024; Lee 2019 LGS
+  홀로(1인세대)                  박현수·권설아 2024(지역안전지수 등급 계층에 대한 계수 B=1.18, 같은 표의 인구소멸지수 계수가 더 크다). 1인세대 비율과 재난 피해를 직접 이은 실증은 찾지 못했다
+  도심 · 굵기                    Tocchi 2025 1단 범주(도시화·인구 규모); ECRT 노출 축; Lee 2019. 시군구 평균 밀도에 댈 공인 문턱은 없다(도시화 정도 DEGURBA의 1,500명/km²는 1 km² 격자 기준)
+  들('군' 근사)                  Tocchi 2025 농촌 원형; Chang 2018. 법정 농촌은 읍·면 지역이다(농업·농촌 및 식품산업 기본법 제3조제5호)
+  상대 문턱                      같은 유형 안에서 견주어 구간을 나누는 방식은 「안전지수 운영 및 활용 지침」(행정안전부예규 제259호) 제8조가 쓴다(시·군·구 그룹별 10·25·30·25·10%). 상위 25%라는 값은 이 도감이 정했다
+  경계 ±5% · 근접 50%            이 도감이 정한 표시 폭이다. Tate 2012는 지표 구성·변환·가중의 민감도를 다루며 이 폭의 근거는 아니다
+  복합(위해 2개 이상)            ECRT class 1·3(다중 위해)
+  합치지 않고 순위를 내지 않음   이 도감의 선택이다. 합성 지수의 가중·합산 민감도는 Greco 외 2019, Spielman 외 2020(SoVI)이 다룬다
+  '기록 없음 ≠ 안전'             침수흔적도 성격; ECRT class 8("위해 온화"도 클래스로 명명)
 """
 from __future__ import annotations
 
@@ -41,12 +43,16 @@ import numpy as np
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 from paths import ROOT, inp  # 입력은 여기 없으면 AidPage 저장소에서 읽는다(scripts/paths.py)
 P = lambda *a: os.path.join(ROOT, *a)  # noqa: E731
+# 받아 둔 기록의 범위 — 격자(AidPage data/grid)를 만든 때의 분량. 격자를 다시 만들면 함께 고친다
+COVERAGE = {"flood": {"got": 17000, "total": 38003, "src": "행안부 침수흔적도 전국판(서울 밖)", "seoul": "서울시 침수흔적도 2010~2025"},
+            "landslide": {"n": 9656, "years": "2020~2023", "no_data_sido": ["11", "26", "28"]}}
 RZ_MODE = os.environ.get("RZ_MODE", "pos")  # all | pos | tag (docs/14 §7)
-VERSION = "v1.5.0-20261228-" + RZ_MODE  # v1.5.0: 마름을 주 타입에서 빼고 꼬리표로, v1.4.2: 정읍 교통 값 복구(9월 인구 누락 잔여), v1.4.1: 정읍 복구 256곳
+VERSION = "v1.6.0-20261229-" + RZ_MODE  # v1.6.0: 위험개선지구는 현재 지정만·인구 분모 총계·교통 비교 집단·경사와 1인세대 p75·바다는 국가해안선조사, v1.5.0: 마름을 주 타입에서 빼고 꼬리표로, v1.4.2: 정읍 교통 값 복구(9월 인구 누락 잔여), v1.4.1: 정읍 복구 256곳
 EDGE = 0.05  # 임계 ±5%
 
 rows = list(csv.DictReader(io.open(inp("data", "src", "typology", "sgg_typology_explore_20260903.csv"), encoding="utf-8")))
 rz = json.load(open(inp("data", "ref", "riskzone_by_sgg.json"), encoding="utf-8"))["by_sgg"]
+coast = json.load(open(inp("data", "ref", "coastline_sgg.json"), encoding="utf-8"))["sgg"]  # build_coastline.py
 demo = json.load(open(inp("data", "ref", "sgg_demo.json"), encoding="utf-8"))
 # v1.2: 취약 3종(외국인주민·등록장애인·기초수급, scripts/build_vuln.py) — 없는 시군구(2026 개편 인천·화성 등)는 None → 해당 부 타입 판정 생략
 vuln = json.load(open(P("data", "ref", "sgg_vuln.json"), encoding="utf-8")).get("sgg", {})
@@ -204,25 +210,36 @@ for r in rows:
     t = classify(m, TH, SD, r["kind"], int(r["coastal"]), r["skind"])
     upper = f"{r['kind']}·{'해안' if int(r['coastal']) else '내륙'}"
     sgg_out[code] = dict(name=r["name"], sido=idx.get(code, {}).get("sido", r["sido"][:2] if r["sido"] else ""), kind=r["kind"], social_kind=r["skind"], social_city=r["scity"], upper=upper, **t, label=label(t),
-                         metrics=dict(flood_r=m["flood_r"], ls_r=m["ls_r"], slope=round(m["slope"], 2), e65=m["e65"], ealone=m["ealone"], single=m["single"], dens=m["dens"], rz_flood=fl, rz_other=other, rzf=round(m["rzf"], 2), rzo=round(m["rzo"], 2), rz_t=z.get("t", {}), rz_rel=z.get("rel", {}), rzc=round(m["rzc"], 2), rzs=round(m["rzs"], 2), rzd=round(m["rzd"], 2), foreign_r=m["foreign_r"], disabled_r=m["disabled_r"], basic_r=m["basic_r"], traffic_r=m.get("traffic_r"), fire_r=m.get("fire_r"), traffic_q=t.get("social_q", {}).get("traffic_r"), fire_q=t.get("social_q", {}).get("fire_r"), pop=int(float(r["pop"]))))
+                         metrics=dict(flood_r=m["flood_r"], ls_r=m["ls_r"], slope=round(m["slope"], 2), e65=m["e65"], ealone=m["ealone"], single=m["single"], dens=m["dens"], rz_flood=fl, rz_other=other, rzf=round(m["rzf"], 2), rzo=round(m["rzo"], 2), rz_t=z.get("t", {}), rz_rel=z.get("rel", {}), foreign_conc=vuln.get(code, {}).get("foreign_conc"), coast_km=float(r.get("coast_km") or 0) or None, coast_basis=(coast.get(code) or {}).get("basis"), rzc=round(m["rzc"], 2), rzs=round(m["rzs"], 2), rzd=round(m["rzd"], 2), foreign_r=m["foreign_r"], disabled_r=m["disabled_r"], basic_r=m["basic_r"], traffic_r=m.get("traffic_r"), fire_r=m.get("fire_r"), traffic_q=t.get("social_q", {}).get("traffic_r"), fire_q=t.get("social_q", {}).get("fire_r"), pop=int(float(r["pop"]))))
     pair[(t["primary"], t["secondary"] or "—")] += 1; prim_cnt[t["primary"]] += 1
     cross[t["primary"]][labels.get(code, {}).get("cluster_tag", "?")] += 1
 
 meta = dict(version=VERSION, built=_dt.date.today().isoformat(), unit="sgg", n=len(sgg_out),
             thresholds={k: (round(v, 4) if v is not None else None) for k, v in TH.items()}, fixed_thresholds={"edge_rel": EDGE, "emd_ls_r_floor": 0.02},
-            rules={"primary": f"[v1.2/{RZ_MODE}] 물: flood_r≥p75 or 침수위험개선지구밀도(rzf,/100km², 현재 지정된 지구만)≥p75 (basis=history|zone) / 산(basis=history|slope|zone): ls_r≥p75 or slope≥p75 or 붕괴위험개선지구(rzc, 모드 규칙) (basis=history|zone) / 바다: coastal==1, 강도=해일위험개선지구(rzs, 모드 규칙; 없으면 0=접촉만) — 모드: all=전국p75·z/SD, pos=보유지 p75 초과분만, tag=주 타입 미반영 / 없음→평온; 둘 이상→complex; 표준화 초과치 최강이 주 타입 — 근거: ECRT(Hincks 2023) V9·V12·V13·V14·V18·V22, ESPON-TITAN(Klein 2024), 구주영 2026(위험개선지구=노출), 장경은 2023(경사), Chang 2018(해안)",
-                   "social": "[v1.3] 두 번째 위해 슬롯 — 교통: (사망+중상)/10만 명 ≥ 같은 행정유형(군/시/구) 내 p75(통합시의 구는 시 전체 값이라 시 문턱과 견줌, social_kind), 강도=(값-p75)/유형 내 sd / 화재: 자료 확보 시 동일 / 둘 이상→최강 — 근거: KIPA 2017 동일유형 내 상대등급, docs/14 §8 정규화 비교",
+            rules={"primary": f"[v1.2/{RZ_MODE}] 물: flood_r≥p75 or 침수위험지구 밀도(rzf,/100km², 현재 지정된 지구만)≥p75 (basis=history|zone) / 산(basis=history|slope|zone): ls_r≥p75 or slope≥p75 or 붕괴위험지구(rzc, 모드 규칙) / 바다: 해안선이 있는 시·군·구(국립해양조사원 국가해안선조사 2025-12-31 기준, coast_km≥1), 강도=해일위험지구(rzs, 모드 규칙; 없으면 0=접촉만) — 모드: all=전국p75·z/SD, pos=보유지 p75 초과분만, tag=주 타입 미반영 / 없음→평온; 둘 이상→complex; 표준화 초과치 최강이 주 타입 — 선례: ECRT(Hincks 2023) V9·V12·V13·V14·V18·V22, ESPON-TITAN(Klein 2024), 유은지·엄영호 2017(재해위험지구 수), Chang 2018(해안)",
+                   "social": "[v1.3] 두 번째 위해 슬롯 — 교통: (사망+중상)/10만 명 ≥ 같은 행정유형(군/시/구) 내 p75(통합시의 구는 시 전체 값이라 시 문턱과 견줌, social_kind), 강도=(값-p75)/유형 내 sd / 화재: 자료 확보 시 동일 / 둘 이상→최강 — 선례: 안전지수 운영 및 활용 지침(행정안전부예규 제259호) 제8조(시·군·구 그룹 안 상대 등급)",
                    "tags": "[v1.5] 꼬리표 — 마름: 상습가뭄재해지구(위험개선지구 유형 007)가 지금 한 곳 이상 지정된 시군구. 주 타입·복합·근접 판정에 쓰지 않는다. v1.4까지는 주 타입이었으나 해당 지역이 4곳뿐이라 불안정해 내렸다",
                    "traits": "[v1.3] '특징' = 서열 없는 묶음: 노년(e65≥p75 & ealone≥p75)·홀로(single≥p75)·이방(foreign_r≥p75)·돌봄(disabled_r≥p75)·살림(basic_r≥p75)·도심(dens≥p75)·들(kind=='군') 중 해당 전부. 낙인 완화를 위해 '취약·약점'이라 부르지 않는다(사용자 결정 09-05)",
-                   "secondary": "[v1.2, 호환용] traits의 첫째(노년→홀로→이방→돌봄→살림→도심→들 고정 순) — 근거: 김강민·황철수 2024·KIPA 2017 재난약자(노년), 박현수·권설아 2024(1인가구), Tocchi 2025 1단 범주(도심·농촌)",
-                   "lean": "[v1.4] 위해 타입이 하나도 성립하지 않으면(구 평온) 기준 대비 비율(값/임계)이 가장 큰 위해를 주 타입으로 적고 근접(≥50%)·희미(<50%) 꼬리표를 붙인다. hazards·scores는 비움, 굵게 미적용 — 근거: 사용자 결정 09-07(빈 범주 금지·세분화), Tate 2012 임계 민감도(기준 근처 정보 보존)", "bold": "dens≥p75 (노출 대리) — 위해 타입이 근접·희미이면 미적용 — 근거: ECRT 노출 축, Chang 2018 해안 거주 %, Lee 2019 빈도×규모", "edge": "임계 ±5% 이내 타입 — 근거: Tate 2012 임계 민감도", "upper": "행정유형(구/시/군) × 해안/내륙 — 근거: Tocchi 2025 상위=범주형 구조, KIPA 2017 5그룹 상대평가",
-                   "threshold_basis": "같은 단위 전국 p75 — 근거: 장경은 외 2023 등분위 5등급, KIPA 2017 동일유형 내 상대등급; 순위·가중합 금지 — Spielman 2020, Greco 2019, Cutter 2003",
-                   "literature": "docs/16_타입기준_v1_문헌근거_20260904.md"},
-            sources={"flood_r,ls_r,slope,dens,coastal": "data/grid(행안부 침수흔적도·산사태 발생이력, Copernicus GLO-30), kr_sgg 경계 접촉 판정 (data/src/typology/sgg_typology_explore_20260903.csv)",
+                   "secondary": "[v1.2, 호환용] traits의 첫째(노년→홀로→이방→돌봄→살림→도심→들 고정 순) — 선례: 김강민·황철수 2024(노년), Tocchi 2025 1단 범주(도심·농촌)",
+                   "lean": "[v1.4] 위해 타입이 하나도 성립하지 않으면(구 평온) 기준 대비 비율(값/임계)이 가장 큰 위해를 주 타입으로 적고 근접(≥50%)·희미(<50%) 꼬리표를 붙인다. hazards·scores는 비움, 굵게 미적용 — 표시 폭(50%)은 이 도감이 정한 값", "bold": "dens≥p75 (노출 대리) — 위해 타입이 근접·희미이면 미적용 — 근거: ECRT 노출 축, Chang 2018 해안 거주 %, Lee 2019 빈도×규모", "edge": "임계 ±5% 이내 타입 — 표시 폭은 이 도감이 정한 값", "upper": "행정유형(구/시/군) × 해안/내륙 — 선례: Tocchi 2025 상위=범주형 구조, 안전지수 운영 및 활용 지침 제8조(시·군·구 그룹)",
+                   "threshold_basis": "지표마다 시군구 256곳의 p75(교통은 같은 행정유형 안). 상위 25%라는 값은 이 도감이 정했다. 같은 유형 안에서 견주어 구간을 나누는 방식의 선례는 안전지수 운영 및 활용 지침(행정안전부예규 제259호) 제8조. 지표를 합치지 않고 순위를 내지 않는 것은 이 도감의 선택이다(합성 지수의 민감도: Greco 외 2019; Spielman 외 2020)",
+                   "literature": "scripts/build_types.py 머리말 「근거와 선례」"},
+            sources={"flood_r,ls_r,slope,dens": "data/grid(행안부 침수흔적도·산사태 발생이력, Copernicus GLO-30) (data/src/typology/sgg_typology_explore_20260903.csv)",
+                     "coastal,coast_km": "해양수산부 국립해양조사원 국가해안선조사 「지자체별 해안선 길이」·「해안선」 SHP(2025-12-31 기준) (coastline_sgg.json, build_coastline.py)",
                      "e65,ealone,single,pop": "행안부 주민등록 2026-07 (sgg_demo.json)", "rz_flood,rz_other,rz_t,rzc,rzs,rzd": "행안부 자연재해위험개선지구 7유형, 현재 지정된 지구만 (riskzone_by_sgg.json, build_riskzone.py, asof 2026-08-27)",
-                     "foreign_r": "행안부 2024 지방자치단체 외국인주민 현황(2024-11-01) ÷ 주민등록 2026-07", "disabled_r": "복지부 등록장애인 현황(2024-12-31) ÷ 주민등록 2026-07", "basic_r": "한국사회보장정보원 복지사업 시군구별 수급권자 현황(2025-12, 기초생활보장 맞춤형급여) ÷ 주민등록 2026-07 (sgg_vuln.json)"},
-            caveats=["자연재해위험개선지구는 지금 지정된 지구만 센다. 정비가 끝나 해제된 지구는 세지 않는다(자연재해대책법 제12조⑤). 시 단위 코드만 있어 구로 나누지 못한 현재 지구 15곳(천안 9곳 등)은 빠져 있다", "기록 없음 ≠ 안전: 침수·산사태 이력은 신고·기록된 것만 담는다", "'들' 타입은 행정구역 이름(군)으로 판단한 농어촌 근사치", "'바다' 타입은 해안 접촉 여부만 본 부분 규칙(해일·태풍 강도 미반영)",
-                     "서울은 침수흔적도가 촘촘해 '물' 타입이 과대 대표될 수 있음", "'산'의 지정 근거 = 붕괴위험개선지구(유형 002)만 사용(v1.2, 6유형 혼합 proxy 폐기)", "취약 3종 비율의 분모(주민등록 2026-07)는 원천 시점(2024-11·2024-12·2025-12)과 다름 — 근사", "2026 개편 지역(인천 제물포·영종·검단·서해구, 화성시 4구 등)은 취약 3종 원천에 없어 이방·돌봄·살림 판정 생략", "전국 시군구 사분위 기준 상대 판정 — 순위 아님"])
+                     "foreign_r": "행안부 2024 지방자치단체 외국인주민 현황(2024-11-01), 같은 통계의 총인구 대비. foreign_conc = 집중거주지역 기준(1만 명 이상 또는 5% 이상) 해당 여부", "disabled_r": "복지부 등록장애인 현황(2024-12-31) ÷ 주민등록 2026-07", "basic_r": "한국사회보장정보원 복지사업 시군구별 수급권자 현황(2025-12, 기초생활보장 맞춤형급여) ÷ 주민등록 2026-07 (sgg_vuln.json)"},
+            coverage=COVERAGE, caveats=["자연재해위험개선지구는 지금 지정된 지구만 센다. 정비가 끝나 해제된 지구는 세지 않는다(자연재해대책법 제12조⑤). 시 단위 코드만 있어 구로 나누지 못한 현재 지구 15곳(천안 9곳 등)은 빠져 있다", "기록 없음 ≠ 안전: 침수·산사태 기록은 조사되고 남겨진 것만 담는다",
+                     "침수 기록: 서울은 서울시 침수흔적도(2010~2025년), 그 밖은 행안부 침수흔적도 전국판 38,003건 가운데 받아 둔 17,000건이다(2026-12 기준). 다 받으면 문턱과 판정이 달라질 수 있다. 서울과 그 밖은 자료와 칸 크기가 달라 값을 그대로 견줄 수 없고, 서울 25개 구가 모두 물로 나오는 것은 이 때문이다",
+                     "산사태 기록: 2020~2023년 9,656지점이고 83%가 2020년이다. 서울·부산·인천 지점은 이 자료에 없다",
+                     "물·산은 여러 지표 가운데 하나만 넘어도 성립한다. 지표마다 상위 25%이지만 물과 산이 각각 시군구의 25%라는 뜻은 아니다",
+                     "지구 밀도는 지구 수를 행정구역 전체 면적으로 나눈 값이라 좁은 자치구에서 높고 넓은 시·군에서 낮게 나온다. 지구 수는 카드 근거 줄에 따로 적는다",
+                     "'들'은 행정구역이 군인 곳이다. 법정 농촌은 읍·면 지역(농업·농촌 및 식품산업 기본법 제3조제5호)이라 읍·면이 있는 시는 빠지고 도시화된 군도 들어가는 근사치다",
+                     "'바다'는 국가해안선조사에서 해안선이 있는지만 본다(해일·태풍의 세기 미반영). 한강·임진강 하구의 하천 구간(파주)과 방조제 안쪽 호수(시화호 쪽 안산 상록구)에는 해안선이 없다. 통합시의 구와 2026년에 개편된 인천의 구는 시·구의 공식 값을 나눠 실었다",
+                     "'산'의 지정 근거 = 붕괴위험지구(유형 002)만 사용(v1.2, 6유형 혼합 proxy 폐기)",
+                     "등록장애인·기초수급 비율의 분모(주민등록 2026-07)는 원천 시점(2024-12·2025-12)과 다르다. 외국인주민 비율은 같은 통계의 총인구(2024-11-01)로 나눈다",
+                     "2026 개편 지역(인천 제물포·영종·검단·서해구, 화성시 4구 등)은 취약 3종 원천에 없어 이방·돌봄·살림 판정 생략",
+                     "지표마다 전국 시군구 상위 25%를 문턱으로 쓰는 상대 판정이다(교통은 같은 행정유형 안). 다른 지역 값이 바뀌면 판정도 달라지며 순위가 아니다",
+                     "타입으로 다루는 위해는 침수, 산사태·비탈면 붕괴, 해안, 가뭄(지정 지구 꼬리표), 교통사고다. 강풍·대설·폭염·한파·지진·산불·화재는 타입에 넣지 않았다"])
 # 전국 합산 비교값(같은 자료) — Atlas 막대 근거 줄 '공인 기준 없음 · 전국 n%'(docs/63 §2). 세대 비율은 세대 가중, 나머지는 인구 가중.
 def _nat(k, wkey):
     num = den = 0.0

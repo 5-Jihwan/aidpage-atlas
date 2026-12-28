@@ -98,12 +98,15 @@ for code, d in out.items():
         pop = d.get("pop2411")
     d["pop_base"] = pop
     for k in ("foreign", "disabled", "basic"):
-        if d.get(k) is not None and pop: d[k + "_r"] = round(d[k] / pop, 4)
+        base = d.get("pop2411") if k == "foreign" and d.get("pop2411") else pop  # 외국인주민은 행안부 통계의 분모(같은 표의 총인구, 2024-11-01)
+        if d.get(k) is not None and base: d[k + "_r"] = round(d[k] / base, 4)
+    if d.get("foreign") is not None and d.get("pop2411"):  # 행안부 외국인주민 집중거주지역 = 1만 명 이상 또는 총인구의 5% 이상
+        d["foreign_conc"] = bool(d["foreign"] >= 10000 or d["foreign"] / d["pop2411"] >= 0.05)
 def pct(vals, q):
     v = sorted(x for x in vals if x is not None); return v[min(len(v) - 1, int(round(q / 100 * (len(v) - 1))))] if v else None
 th = {k: {"p75": pct([d.get(k) for d in out.values()], 75), "p80": pct([d.get(k) for d in out.values()], 80), "median": pct([d.get(k) for d in out.values()], 50)} for k in ("foreign_r", "disabled_r", "basic_r")}
 meta = {"built": "2026-09-05", "unit": "sgg", "n": len(out), "asof": {"foreign": "2024-11-01 (행안부 외국인주민 현황 2024)", "disabled": "2024-12-31 (복지부 등록장애인 현황)", "basic": "2025-12 (한국사회보장정보원 복지사업 시군구별 수급권자 현황, 기초생활보장 맞춤형급여 수급권자)"},
-        "denominator": "행안부 주민등록 2026-07 (sgg_demo.json pop) — 원천 시점과 다르므로 비율은 근사", "thresholds": th,
+        "denominator": "등록장애인·기초수급: 행안부 주민등록 2026-07(sgg_demo.json pop, 원천 시점과 달라 근사) / 외국인주민: 같은 통계의 총인구(2024-11-01)", "n_foreign_conc": sum(1 for d in out.values() if d.get("foreign_conc")), "thresholds": th,
         "unmatched": {k: v[:40] for k, v in unmatched.items()}}
 json.dump({"meta": meta, "sgg": out}, open(P("data", "ref", "sgg_vuln.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print("thresholds", json.dumps(th, ensure_ascii=False))

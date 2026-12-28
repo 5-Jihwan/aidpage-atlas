@@ -57,7 +57,7 @@ def main() -> int:
     for m, g in groups.items():
         if all(c in cells for c in g['members']):   # 구가 하나라도 빠지면 시 전체 값을 만들지 않음(부분 합 금지)
             city[m] = {**slim([r for c in g['members'] for r in cells[c]]), 'name': g['name'], 'members': sorted(g['members'])}
-    meta = {'built': date.today().isoformat(), 'n_done': len(done), 'n_total': len(total), 'source': 'docs/53 · scripts/access_batch.py',
+    meta = {'built': date.today().isoformat(), 'n_done': len(done), 'n_total': len(total), 'source': 'scripts/access_batch.py(AidPage 저장소)',
             'dest': '이재민 임시주거시설', 'walk_slow_m_per_min': 48, 'hz_depth_m': 0.5}
     out = {'meta': meta, 'sgg': {c: slim(cells[c]) for c in done}, 'city': city}
     with open(DST, 'w', encoding='utf-8') as f:

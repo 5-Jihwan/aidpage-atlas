@@ -4,7 +4,8 @@
 방법:
   - 기준 사양 V0 = [dens(log), e65, ealone, flood_r(log), ls_r(log), slope, coastal, rz_per100(log)] 표준화, k-means k=5(25회 재시작 최적).
   - 군집별 안정성: 비모수 부트스트랩 B=50. 재표집 데이터에 k-means → 원 군집 각각에 대해 가장 닮은 군집과의 Jaccard 최대값 → 평균.
-    해석(Hennig): 평균 Jaccard ≥ .85 매우 안정, ≥ .75 유효, .6~.75 패턴은 있으나 소속 불확실, ≤ .5 해체. 불안정 군집은 이름 붙이지 않음.
+    해석: Hennig(2007)은 평균 Jaccard .5 이하를 해체, .75 초과를 유효한 군집으로 본다. .85 이상 '매우 안정'과 .6~.75 '패턴은 있으나 소속 불확실'은
+    R 패키지 fpc의 clusterboot 도움말에 있는 가늠이다. 불안정 군집은 이름 붙이지 않음.
   - 대안 사양: 변수 제외(경사/해안/위험개선지구), 로그 미적용, 시·군·구 분리 군집. 기준 해와의 소속 일치율(최빈 매핑)로 재현율.
 출력: 표(stdout) + docs/lib/sgg_typology_labels_20260904.csv (코드·이름·기준 군집·안정도)
 """
@@ -99,7 +100,7 @@ print(f"{'군집':4s} {'n':>4s} {'Jaccard':>8s} {'판정':8s} 특성 / 예시")
 stab = {}
 for j in range(K):
     m = float(np.mean(jac[j])); stab[j] = m
-    verdict = "매우안정" if m >= .85 else "유효" if m >= .75 else "불확실" if m >= .6 else "해체"
+    verdict = "매우안정" if m >= .85 else "유효" if m >= .75 else "불확실" if m > .5 else "해체"
     print(f"C{j:<3d} {D0[j]['n']:4d} {m:8.2f} {verdict:8s} {D0[j]['tag']} {D0[j]['kinds']} / {D0[j]['names']}")
 
 # ---- 대안 사양 재현율 ----

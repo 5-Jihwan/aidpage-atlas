@@ -106,7 +106,7 @@ def main() -> int:
         "specs": {"p70": "p70", "p75": "p75 (기준)", "p80": "p80", "u230": "단위 230 (통합시 13곳 합산)", "u227": "단위 227 (보고 단위: 230 − 세종 · 제주 행정시 2)"},
         "changed_vs_baseline": {k: chg(k) for k in ("p70", "p80", "u230", "u227")},
         "n_units_230": len(merged_rows), "n_units_227": len(units227), "n_cities_merged": len(groups), "baseline_mismatch": len(mism),
-        "note": "'바뀜' = 성립 주 타입 또는 성립/미성립 여부가 기준 사양과 다른 경우. 규칙·자료는 동일, 임계·단위만 다름(docs/22 §1·§4).",
+        "note": "'바뀜' = 성립 주 타입 또는 성립/미성립 여부가 기준 사양과 다른 경우. 규칙·자료는 동일, 임계·단위만 다름(scripts/build_typology_specs.py).",
     }
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump({"meta": meta, "specs": specs}, f, ensure_ascii=False, separators=(",", ":"))
