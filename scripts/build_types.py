@@ -42,7 +42,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 from paths import ROOT, inp  # 입력은 여기 없으면 AidPage 저장소에서 읽는다(scripts/paths.py)
 P = lambda *a: os.path.join(ROOT, *a)  # noqa: E731
 RZ_MODE = os.environ.get("RZ_MODE", "pos")  # all | pos | tag (docs/14 §7)
-VERSION = "v1.4.2-20261014-" + RZ_MODE  # v1.4.2: 정읍 교통 값 복구(9월 인구 누락 잔여), v1.4.1: 정읍 복구 256곳
+VERSION = "v1.5.0-20261228-" + RZ_MODE  # v1.5.0: 마름을 주 타입에서 빼고 꼬리표로, v1.4.2: 정읍 교통 값 복구(9월 인구 누락 잔여), v1.4.1: 정읍 복구 256곳
 EDGE = 0.05  # 임계 ±5%
 
 rows = list(csv.DictReader(io.open(inp("data", "src", "typology", "sgg_typology_explore_20260903.csv"), encoding="utf-8")))
@@ -103,8 +103,9 @@ def classify(m, th, sd, kind, coastal):
     if coastal == 1:
         zs = zone_strength("rzs")
         haz["바다"] = zs if zs is not None else 0.0  # 지구 없음/미달 = 접촉만(강도 0)
-    zd = zone_strength("rzd")
-    if zd is not None: haz["마름"] = zd
+    # v1.5(2026-10-12 결정): 마름은 주 타입에서 뺀다 — 해당 지역이 4곳뿐이라 타입으로 세우기에 불안정했다(typology_sensitivity.py).
+    #   상습가뭄재해지구(위험개선지구 유형 007)가 한 곳이라도 지정된 시군구에 꼬리표로만 남긴다. 지정 여부는 사실이라 임계가 필요 없다.
+    tags = ["마름"] if (m.get("rzd") or 0) > 0 else []
     primary = max(haz, key=haz.get) if haz else "평온"
     # v1.4(사용자 09-07): 빈 범주('평온') 폐지 — 성립한 위해가 없으면 기준 대비 비율이 가장 큰 위해를 '근접'(≥50%)·'희미'(<50%)로 적는다.
     #   hazards·scores는 비워 두어 "성립"과 구분하고, 굵게(노출)는 적용하지 않는다. 바다는 해안 접촉이 곧 성립이라 근접 후보에 없다.
@@ -116,8 +117,7 @@ def classify(m, th, sd, kind, coastal):
             xs = [x for x in xs if x is not None]
             return max(xs) if xs else 0.0
         cand = {"물": best(ratio(m.get("flood_r"), th.get("flood_r")), ratio(m.get("rzf"), th.get("rzf"))),
-                "산": best(ratio(m.get("ls_r"), th.get("ls_r")), ratio(m.get("slope"), th.get("slope80")), ratio(m.get("rzc"), th.get("rzc_pos"))),
-                "마름": best(ratio(m.get("rzd"), th.get("rzd_pos")))}
+                "산": best(ratio(m.get("ls_r"), th.get("ls_r")), ratio(m.get("slope"), th.get("slope80")), ratio(m.get("rzc"), th.get("rzc_pos")))}
         top = max(cand, key=cand.get); r = cand[top]
         lean = dict(type=top, r=round(min(r, 0.999), 3), deg="근접" if r >= 0.5 else "희미", cand={k: round(min(v, 0.999), 3) for k, v in cand.items()})
         primary = top
@@ -171,7 +171,7 @@ def classify(m, th, sd, kind, coastal):
         if vq(k): traits.append(nm_)
     if m["dens"] >= th["dens"]: traits.append("도심")
     if kind == "군": traits.append("들")
-    return dict(social=social_t, social_scores={k: round(v, 2) for k, v in soc.items()}, social_q=soc_q, traits=traits, primary=primary, secondary=secondary, complex=len(haz) >= 2, bold=(lean is None and m["dens"] >= th["dens"]), lean=lean,
+    return dict(social=social_t, social_scores={k: round(v, 2) for k, v in soc.items()}, social_q=soc_q, traits=traits, tags=tags, primary=primary, secondary=secondary, complex=len(haz) >= 2, bold=(lean is None and m["dens"] >= th["dens"]), lean=lean,
                 edge=sorted(set(edge)), hazards=sorted(haz, key=haz.get, reverse=True), scores={k: round(v, 2) for k, v in haz.items()},
                 basis=("lean" if lean else (basis if primary == "물" else s_basis if primary == "산" else None)))
 
@@ -213,14 +213,15 @@ for r in rows:
 
 meta = dict(version=VERSION, built=_dt.date.today().isoformat(), unit="sgg", n=len(sgg_out),
             thresholds={k: (round(v, 4) if v is not None else None) for k, v in TH.items()}, fixed_thresholds={"edge_rel": EDGE, "emd_ls_r_floor": 0.02},
-            rules={"primary": f"[v1.2/{RZ_MODE}] 물: flood_r≥p75 or 침수위험개선지구밀도(rzf,/100km²)≥p75 (basis=history|zone) / 산: ls_r≥p75 or slope≥p80 or 붕괴위험개선지구(rzc, 모드 규칙) (basis=history|zone) / 바다: coastal==1, 강도=해일위험개선지구(rzs, 모드 규칙; 없으면 0=접촉만) / 마름: 상습가뭄재해지구(rzd, 모드 규칙) — 모드: all=전국p75·z/SD, pos=보유지 p75 초과분만, tag=주 타입 미반영 / 없음→평온; 둘 이상→complex; 표준화 초과치 최강이 주 타입 — 근거: ECRT(Hincks 2023) V9·V12·V13·V14·V18·V22, ESPON-TITAN(Klein 2024), 구주영 2026(위험개선지구=노출), 장경은 2023(경사), Chang 2018(해안)",
+            rules={"primary": f"[v1.2/{RZ_MODE}] 물: flood_r≥p75 or 침수위험개선지구밀도(rzf,/100km²)≥p75 (basis=history|zone) / 산: ls_r≥p75 or slope≥p80 or 붕괴위험개선지구(rzc, 모드 규칙) (basis=history|zone) / 바다: coastal==1, 강도=해일위험개선지구(rzs, 모드 규칙; 없으면 0=접촉만) — 모드: all=전국p75·z/SD, pos=보유지 p75 초과분만, tag=주 타입 미반영 / 없음→평온; 둘 이상→complex; 표준화 초과치 최강이 주 타입 — 근거: ECRT(Hincks 2023) V9·V12·V13·V14·V18·V22, ESPON-TITAN(Klein 2024), 구주영 2026(위험개선지구=노출), 장경은 2023(경사), Chang 2018(해안)",
                    "social": "[v1.3] 두 번째 위해 슬롯 — 교통: (사망+중상)/10만 명 ≥ 같은 행정유형(군/시/구) 내 p75, 강도=(값-p75)/유형 내 sd / 화재: 자료 확보 시 동일 / 둘 이상→최강 — 근거: KIPA 2017 동일유형 내 상대등급, docs/14 §8 정규화 비교",
+                   "tags": "[v1.5] 꼬리표 — 마름: 상습가뭄재해지구(위험개선지구 유형 007)가 한 곳 이상 지정된 시군구. 주 타입·복합·근접 판정에 쓰지 않는다. v1.4까지는 주 타입이었으나 해당 지역이 4곳뿐이라 불안정해 내렸다",
                    "traits": "[v1.3] '특징' = 서열 없는 묶음: 노년(e65≥p75 & ealone≥p75)·홀로(single≥p80)·이방(foreign_r≥p75)·돌봄(disabled_r≥p75)·살림(basic_r≥p75)·도심(dens≥p75)·들(kind=='군') 중 해당 전부. 낙인 완화를 위해 '취약·약점'이라 부르지 않는다(사용자 결정 09-05)",
                    "secondary": "[v1.2, 호환용] traits의 첫째(노년→홀로→이방→돌봄→살림→도심→들 고정 순) — 근거: 김강민·황철수 2024·KIPA 2017 재난약자(노년), 박현수·권설아 2024(1인가구), Tocchi 2025 1단 범주(도심·농촌)",
                    "lean": "[v1.4] 위해 타입이 하나도 성립하지 않으면(구 평온) 기준 대비 비율(값/임계)이 가장 큰 위해를 주 타입으로 적고 근접(≥50%)·희미(<50%) 꼬리표를 붙인다. hazards·scores는 비움, 굵게 미적용 — 근거: 사용자 결정 09-07(빈 범주 금지·세분화), Tate 2012 임계 민감도(기준 근처 정보 보존)", "bold": "dens≥p75 (노출 대리) — 위해 타입이 근접·희미이면 미적용 — 근거: ECRT 노출 축, Chang 2018 해안 거주 %, Lee 2019 빈도×규모", "edge": "임계 ±5% 이내 타입 — 근거: Tate 2012 임계 민감도", "upper": "행정유형(구/시/군) × 해안/내륙 — 근거: Tocchi 2025 상위=범주형 구조, KIPA 2017 5그룹 상대평가",
                    "threshold_basis": "같은 단위 전국 p75 — 근거: 장경은 외 2023 등분위 5등급, KIPA 2017 동일유형 내 상대등급; 순위·가중합 금지 — Spielman 2020, Greco 2019, Cutter 2003",
                    "literature": "docs/16_타입기준_v1_문헌근거_20260904.md"},
-            sources={"flood_r,ls_r,slope,dens,coastal": "data/grid(행안부 침수흔적도·산사태 발생이력, Copernicus GLO-30), kr_sgg 경계 접촉 판정 (docs/lib/sgg_typology_explore_20260903.csv)",
+            sources={"flood_r,ls_r,slope,dens,coastal": "data/grid(행안부 침수흔적도·산사태 발생이력, Copernicus GLO-30), kr_sgg 경계 접촉 판정 (data/src/typology/sgg_typology_explore_20260903.csv)",
                      "e65,ealone,single,pop": "행안부 주민등록 2026-07 (sgg_demo.json)", "rz_flood,rz_other,rz_t,rzc,rzs,rzd": "행안부 자연재해위험개선지구 7유형 (riskzone_by_sgg.json, build_riskzone.py, asof 2026-08-27)",
                      "foreign_r": "행안부 2024 지방자치단체 외국인주민 현황(2024-11-01) ÷ 주민등록 2026-07", "disabled_r": "복지부 등록장애인 현황(2024-12-31) ÷ 주민등록 2026-07", "basic_r": "한국사회보장정보원 복지사업 시군구별 수급권자 현황(2025-12, 기초생활보장 맞춤형급여) ÷ 주민등록 2026-07 (sgg_vuln.json)"},
             caveats=["기록 없음 ≠ 안전: 침수·산사태 이력은 신고·기록된 것만 담는다", "'들' 타입은 행정구역 이름(군)으로 판단한 농어촌 근사치", "'바다' 타입은 해안 접촉 여부만 본 부분 규칙(해일·태풍 강도 미반영)",
@@ -259,8 +260,9 @@ print("\n(b2) 사회 위해 슬롯(v1.3 초안):", dict(soc_cnt), "| 주×사회
 print("\n(c) 주 타입 × k-means 군집(09-03)")
 tags = sorted({t for c in cross.values() for t in c})
 print("  " + " | ".join(f"{t[:14]:>14s}" for t in tags))
-for p in ["물", "산", "바다", "마름"]:
+for p in ["물", "산", "바다"]:
     print(f"  {p:<4s}" + " | ".join(f"{cross[p].get(t, 0):14d}" for t in tags))
+print("\n(b4) v1.5 꼬리표 마름:", sorted(v["name"] for v in sgg_out.values() if v.get("tags")))
 print("\n(b3) v1.4 근접·희미(구 평온):", Counter(f"{v['primary']}({v['lean']['deg']})" for v in sgg_out.values() if v.get("lean")))
 print("\n(d) 예시")
 ex = ["52720", "11500", "11620", "41115", "48860", "12850", "51820", "26350", "47130", "36110", "11680", "41111"]

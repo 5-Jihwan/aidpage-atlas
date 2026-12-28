@@ -3,3 +3,4 @@ __pycache__/
 .work_access/
 .work_export/
 .claude/
+data/src/typology/*sensitivity*.json

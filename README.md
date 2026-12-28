@@ -5,6 +5,24 @@
 
 - 주소: https://5-jihwan.github.io/aidpage-atlas/
 - 2026-10-20 AidPage(재난 지원 안내, https://5-jihwan.github.io/aidpage/)에서 떼어 낸 독립 사이트입니다. 행정경계 등은 AidPage가 모으는 공개 자료의 그 시점 사본입니다.
-- 이 저장소에는 화면과 그 화면이 읽는 자료만 있습니다. 자료를 만드는 스크립트와 이전 판 이력(태그 dex-v1.4 ~ dex-v1.7)은 당분간 AidPage 저장소(github.com/5-Jihwan/aidpage)에 있습니다.
-- 판: dex-v1.7(타입 v1.4.2) · 인용: `CITATION.cff`
+- 이전 판 이력(태그 dex-v1.4 ~ dex-v1.7)은 AidPage 저장소(github.com/5-Jihwan/aidpage)에 있습니다.
+- 타입 v1.5.0(마지막 판 태그 dex-v1.7 이후 변경: 마름을 주 타입에서 꼬리표로) · 인용: `CITATION.cff` · 영문 요약: `SUMMARY.en.md`
 - 순위·점수가 아닙니다. 같은 단위 전국 상위 25% 같은 규칙 판정이며, 기록이 없다는 것이 안전하다는 뜻은 아닙니다.
+
+## 자료를 다시 만드는 법
+
+`scripts/`의 스크립트가 `data/ref/`의 자료를 만듭니다. 2026-12-28에 AidPage 저장소에서 옮겼고, 옮긴 스크립트로 공개 자료 다섯 개가 그대로 다시 만들어지는 것을 확인했습니다.
+
+입력 가운데 AidPage 화면도 쓰는 것(격자 `data/grid`, 행정경계, 주민등록 인구, 위험개선지구, 재해연보, 대피 접근 칸 결과)은 옮기지 않고 AidPage 저장소에서 읽습니다. AidPage 저장소를 이 저장소 옆에 `aidpage` 또는 `safepic` 이름으로 두거나 환경변수 `AIDPAGE_ROOT`로 위치를 알려 줍니다(`scripts/paths.py`).
+
+| 자료 | 스크립트 | 비고 |
+|---|---|---|
+| `sgg_types.json` · `sido_types.json` | `build_types.py` | 입력 표는 `explore_typology.py`, 군집 라벨은 `typology_stability.py`, 취약·사회 위해는 `build_vuln.py` · `build_social.py` |
+| `sgg_type_specs.json` | `build_typology_specs.py` | 임계·단위를 바꾼 사양 |
+| `data/src/typology/typology_sensitivity.json` | `typology_sensitivity.py` | 재표집 안정성 등 |
+| `sgg_threshold.json` | `build_threshold.py` | 재해연보 원본·파생 CSV(`.work_yearbook/`, 공개하지 않음)가 있어야 함. 자치구 재정력은 `fetch_gu_fiscal.py`(KOSIS 키) |
+| `sgg_ordin.json` | `build_ordin.py` | 국가법령정보 OPEN API 키 |
+| `sgg_access.json` | `build_access_layer.py` → `access_top3_stats.py --write` | 보행 계산 엔진(`access_batch.py`)은 AidPage 저장소에 있음 |
+| 신청자에게 주는 CSV | `export_atlas_data.py` | 이용 동의 뒤 제공 |
+
+타입을 고쳤으면 `build_types.py` → `build_typology_specs.py` → `build_threshold.py` 순으로 돌립니다.

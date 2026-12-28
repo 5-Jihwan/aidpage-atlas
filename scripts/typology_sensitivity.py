@@ -123,7 +123,7 @@ report["threshold_spec"] = sens
 # ── 2. 부트스트랩 안정성 ──
 print("\n[2] 부트스트랩 안정성 B=200 — 임계를 재표집에서 다시 구해 분류, 타입별 Jaccard(재표집 안 비교)")
 B = 200; rng = np.random.default_rng(7)
-TYPES_P = ["물", "산", "바다", "마름"]; TRAITS = ["노년", "홀로", "이방", "돌봄", "살림", "도심", "들"]
+TYPES_P = ["물", "산", "바다"]; TRAITS = ["노년", "홀로", "이방", "돌봄", "살림", "도심", "들"]
 jac = defaultdict(list); agree_p, agree_pb, agree_t = [], [], []
 orig_p = {k: {c for c in CODES if key_primary(base[c]) == k} for k in TYPES_P + ["미성립"]}
 orig_t = {k: {c for c in CODES if k in base[c]["traits"]} for k in TRAITS}
@@ -245,7 +245,7 @@ for name, keys in [("위해 지수", HAZ), ("취약 지수", VUL)]:
         ra, rb = a.argsort().argsort(), bb.argsort().argsort(); rho.append(float(np.corrcoef(ra, rb)[0, 1]))
     idx_res[name] = dict(top25_jaccard=float(np.mean(jj)), spearman=float(np.mean(rho)))
     print(f"  {name}: 상위 25% 소속 Jaccard {np.mean(jj):.2f} · 순위 Spearman {np.mean(rho):.3f}")
-# 규칙 기반의 대응치: '위해 성립' 집합(물·산·마름 중 하나라도)과 '특징 2개 이상' 집합의 재표집 Jaccard
+# 규칙 기반의 대응치: '위해 성립' 집합(물·산 중 하나라도)과 '특징 2개 이상' 집합의 재표집 Jaccard
 jj_h, jj_v = [], []
 orig_h = {c for c in CODES if not base[c].get("lean") and base[c]["primary"] != "바다"}
 orig_v = {c for c in CODES if len(base[c]["traits"]) >= 2}

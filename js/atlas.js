@@ -1,6 +1,6 @@
 /* AidPage Atlas 화면 로직 — 10-14 atlas.html 인라인 스크립트에서 분리(500줄 규칙). fetch 경로는 문서 기준이라 그대로. */
 import { DICT } from './i18n.js?v=20261015a';
-import { UI, ICON, COL, TN_EN, INST, INST_MAIN, TRAITS, UPPER_EN } from './atlas_i18n.js?v=20261015a';
+import { UI, ICON, COL, TN_EN, INST, INST_MAIN, TRAITS, UPPER_EN } from './atlas_i18n.js?v=20261228a';
 const V = '20260912a';
 /* ── UI strings (ko/en) ── */
 
@@ -49,7 +49,8 @@ const sidoNm = r => L === 'en' ? (r.i.sido_name_en || r.i.sido_name || '') : (r.
 const upperNm = s => L === 'en' ? (UPPER_EN[s.upper] || s.upper || '') : (s.upper || '');
 const isLean = r => !!r.s.lean;
 const pk = r => r.s.primary + (isLean(r) ? '◌' : '');
-const basisKey = r => isLean(r) ? (r.s.lean.deg === '근접' ? 'lean' : 'faint') : r.s.basis || (r.s.primary === '바다' || r.s.primary === '마름' ? 'contact' : null);
+const basisKey = r => isLean(r) ? (r.s.lean.deg === '근접' ? 'lean' : 'faint') : r.s.basis || (r.s.primary === '바다' ? 'contact' : null);
+const dryN = s => (s.tags || []).includes('마름') ? ((s.metrics || {}).rz_t || {})['007'] || 0 : 0;  // 꼬리표: 상습가뭄재해지구 지정 수(주 타입 아님, 타입 v1.5)
 const TH = Ty.meta.thresholds || {};
 function sortRows() { rows.sort((a, b) => (a.i.sido || a.s.sido).localeCompare(b.i.sido || b.s.sido) || nm(a).localeCompare(nm(b), L === 'en' ? 'en' : 'ko')); }
 let sidos = [];
@@ -70,7 +71,7 @@ function chips(el, counts, set, labelOf = k => k, order = null, cls = () => '') 
   el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { const k = b.dataset.k; set.has(k) ? set.delete(k) : set.add(k); b.classList.toggle('is-on'); applyFilters(); }));
 }
 function buildFilters() {
-  chips($('#fPrim'), count(r => [pk(r)]), F.prim, k => k.endsWith('◌') ? `${tn(k.slice(0, -1))} ${T('bs.lean')}·${T('bs.faint')}` : tn(k), ['물', '산', '바다', '마름', '물◌', '산◌', '마름◌'], k => k.endsWith('◌') ? 'lean' : '');
+  chips($('#fPrim'), count(r => [pk(r)]), F.prim, k => k.endsWith('◌') ? `${tn(k.slice(0, -1))} ${T('bs.lean')}·${T('bs.faint')}` : tn(k), ['물', '산', '바다', '물◌', '산◌'], k => k.endsWith('◌') ? 'lean' : '');
   chips($('#fBasis'), count(r => [basisKey(r)]), F.basis, k => T('bs.' + k), ['history', 'zone', 'contact', 'lean', 'faint']);
   chips($('#fSoc'), count(r => [r.s.social || '—']), F.soc, k => k === '—' ? T('none') : tn(k));
   chips($('#fTrait'), count(r => r.s.traits || []), F.trait, tn, TRAITS);
@@ -155,9 +156,9 @@ function primaryWhy(s) {
   if (s.primary === '물') return s.basis === 'zone' ? T('why.water.zone', { v: num(m.rzf, 1) }) : T('why.water', { v: pct(m.flood_r), t: pct(TH.flood_r) });
   if (s.primary === '산') return s.basis === 'zone' ? T('why.mt.zone') : T('why.mt', { v: pct(m.ls_r), s: num(m.slope, 1), t: pct(TH.ls_r), st: num(TH.slope80, 1) });
   if (s.primary === '바다') return T('why.sea') + (m.rzs ? T('why.sea.rz', { v: num(m.rzs, 1) }) : T('why.sea.p'));
-  if (s.primary === '마름') return T('why.dry', { v: num(m.rzd, 1) });
   return '';
 }
+const whyMore = (r, s) => (dryN(s) ? ' · ' + T('why.dry', { n: dryN(s) }) : '') + ((r.i.sido || s.sido) === '11' ? ' · ' + T('why.seoul') : '');
 function leanFlag(s, cls = 'ty-flag lean') { return s.lean ? `<span class="${cls}" title="${esc(D(s.lean.deg === '근접' ? 'basis.lean' : 'basis.faint'))}">${T(s.lean.deg === '근접' ? 'd.lean' : 'd.faint')} ${Math.round(s.lean.r * 100)}%</span>` : ''; }
 /* 방법 보기 상자 — 기준 사양 대비 이 사양에서의 타입 */
 function specHtml(r) {
@@ -258,7 +259,7 @@ function card(r) {
       <div class="sp-lab">${esc(s.label || '')}</div>
       ${specHtml(r)}
       <div class="types">
-        <div class="tybox ${s.lean ? 'lean' : ''}" style="--tc:${tc}"><div class="k">${T('b.nat')}</div><div class="v"><span class="big"><i>${ICON[s.primary]}</i>${tn(s.primary)}</span>${leanFlag(s)}${s.bold ? `<span class="ty-flag bold" title="${esc(T('b.bold.t'))}">${T('b.bold')}</span>` : ''}${s.basis === 'zone' ? `<span class="ty-flag basis" title="${esc(D('basis.zone'))}">${T('b.zone')}</span>` : ''}${s.complex ? `<span class="ty-flag" title="${esc(D('complex'))}">${T('b.complex')}</span>` : ''}${s.edge && s.edge.length ? `<span class="ty-flag edge" title="${esc(T('b.edge.t', { l: s.edge.map(tn).join(', ') }))}">${T('b.edge', { n: s.edge.length })}</span>` : ''}</div><div class="d">${primaryWhy(s)}</div>${hz}</div>
+        <div class="tybox ${s.lean ? 'lean' : ''}" style="--tc:${tc}"><div class="k">${T('b.nat')}</div><div class="v"><span class="big"><i>${ICON[s.primary]}</i>${tn(s.primary)}</span>${leanFlag(s)}${s.bold ? `<span class="ty-flag bold" title="${esc(T('b.bold.t'))}">${T('b.bold')}</span>` : ''}${s.basis === 'zone' ? `<span class="ty-flag basis" title="${esc(D('basis.zone'))}">${T('b.zone')}</span>` : ''}${s.complex ? `<span class="ty-flag" title="${esc(D('complex'))}">${T('b.complex')}</span>` : ''}${dryN(s) ? `<span class="ty-flag tag" title="${esc(T('b.dry.t', { n: dryN(s) }))}">${ICON['마름']} ${tn('마름')}</span>` : ''}${s.edge && s.edge.length ? `<span class="ty-flag edge" title="${esc(T('b.edge.t', { l: s.edge.map(tn).join(', ') }))}">${T('b.edge', { n: s.edge.length })}</span>` : ''}</div><div class="d">${primaryWhy(s)}${whyMore(r, s)}</div>${hz}</div>
         <div class="tybox" style="--tc:${s.social ? COL[s.social] : COL.none}"><div class="k">${T('b.soc')}</div><div class="v ${s.social ? '' : 'none'}"><span class="big">${s.social ? `<i>${ICON[s.social]}</i>${tn(s.social)}` : T('b.none')}</span></div><div class="d">${s.social ? T('why.soc', { v: num(m.traffic_r), k: s.kind, t: num(s.social_q?.traffic_r) }) : T('why.soc.no', { v: num(m.traffic_r), k: s.kind, t: num(s.social_q?.traffic_r) })}</div></div>
       </div>
       <div class="traits"><div class="k">${T('tr.k')}</div>${traits}</div>
@@ -333,6 +334,7 @@ function showCover(sc) {
     <div class="stat"><div><b>${c.rows.length}</b>${T('sgg')}</div>${sd ? `<div><b>${num(sd.pop)}</b>${T('pop')}</div>` : ''}<div><b>${c.rows.filter(r => seen.has(r.code)).length}/${c.rows.length}</b>${T('seenn')}</div></div>
     ${sd ? stack(sd.primary_pct, 'st.prim', primCol) + stack(sd.social_pct, 'st.soc', k => k === '—' ? COL.none : COL[k]) + stack(sd.secondary_pct, 'st.sec', secCol) : `<p class="fine">${T('nodist')}</p>`}
     <p class="fine" style="margin:12px 0 0">${T('cov.note')}</p>
+    ${sc === '11' ? `<p class="fine" style="margin:8px 0 0">${T('cov.seoul', { min: pct(Math.min(...c.rows.map(r => r.m.flood_r))), t: pct(TH.flood_r) })}</p>` : ''}
     <div class="dxcards">${c.rows.map(r => `<button type="button" class="${isLean(r) ? 'lean' : ''}" data-c="${r.code}" style="--c:${COL[r.s.primary]}"><i></i>${ICON[r.s.primary]} ${esc(nm(r))}${r.s.social ? ' ' + ICON[r.s.social] : ''}</button>`).join('')}</div>
     ${SD && SD.meta && SD.meta.caveats && L === 'ko' ? `<div class="cav">${SD.meta.caveats.map(x => '· ' + esc(x)).join('<br>')}</div>` : ''}</div>`;
   $$('#book .dxcards button').forEach(b => b.addEventListener('click', () => show(b.dataset.c)));
@@ -415,7 +417,7 @@ function paintMap() {
   if (map.getLayer('sgg-label')) map.setLayoutProperty('sgg-label', 'text-field', ['get', L === 'en' ? 'name_en' : 'name']);
   const vis = visible, cnt = fn => { const c = {}; vis.forEach(r => { const k = fn(r); if (k) c[k] = (c[k] || 0) + 1; }); return c; };
   let lg = '';
-  if (mode === 'prim') { const c = cnt(r => effLean(r) ? null : effP(r)), nl = vis.filter(effLean).length, nc = specKey() ? vis.filter(specChanged).length : 0; lg = ['물', '산', '바다', '마름'].map(k => `<span><i style="--c:${COL[k]}"></i>${ICON[k]} ${tn(k)}<span class="n">${c[k] || 0}</span></span>`).join('') + `<span><i class="lean" style="--c:${COL['산']}"></i>${T('lg.lean')}<span class="n">${nl}</span></span>` + (specKey() ? `<span>▲ ${T('lg.chg')} · ${esc(specLabel(specKey()))}<span class="n">${nc}</span></span>` : ''); }
+  if (mode === 'prim') { const c = cnt(r => effLean(r) ? null : effP(r)), nl = vis.filter(effLean).length, nc = specKey() ? vis.filter(specChanged).length : 0; lg = ['물', '산', '바다'].map(k => `<span><i style="--c:${COL[k]}"></i>${ICON[k]} ${tn(k)}<span class="n">${c[k] || 0}</span></span>`).join('') + `<span><i class="lean" style="--c:${COL['산']}"></i>${T('lg.lean')}<span class="n">${nl}</span></span>` + (specKey() ? `<span>▲ ${T('lg.chg')} · ${esc(specLabel(specKey()))}<span class="n">${nc}</span></span>` : ''); }
   else if (mode === 'soc') { const c = cnt(r => r.s.social || '—'); lg = `<span><i style="--c:${COL['교통']}"></i>🚗 ${tn('교통')}<span class="n">${c['교통'] || 0}</span></span><span><i style="--c:${COL.none}"></i>${T('b.none')}<span class="n">${c['—'] || 0}</span></span>`; }
   else if (mode === 'trait') { const n = modeArg ? vis.filter(r => (r.s.traits || []).includes(modeArg)).length : 0; lg = `<span><i style="--c:${COL.trait}"></i>${ICON[modeArg] || ''} ${modeArg ? tn(modeArg) : T('lg.pick.trait')}<span class="n">${n}</span></span><span><i style="--c:${COL.none}"></i>${T('b.none')}<span class="n">${vis.length - n}</span></span>`; }
   else if (mode === 'thr') { const c = cnt(thrKey); lg = ['0', '1', '2', '3', '4'].map(k => `<span><i style="--c:${THR_COL[+k]}"></i>${T('thr.b' + k)}<span class="n">${c[k] || 0}</span></span>`).join('') + `<span><i style="--c:${COL.none}"></i>${T('thr.na.s')}<span class="n">${c.na || 0}</span></span>`; }
@@ -449,8 +451,8 @@ function focusMap(code, quiet = false) {
 
 /* ── dict, rail, keys, lang, hash ── */
 function buildDict() {
-  $('#dictT').innerHTML = ['물', '산', '바다', '마름', '교통', '화재', ...TRAITS].map(k => `<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${COL[k] || COL.trait};margin-right:6px;vertical-align:-1px"></span>${ICON[k]} ${tn(k)}</td><td>${esc(D(k))}</td></tr>`).join('')
-    + `<tr><td>${T('d.lean')}</td><td>${esc(D('basis.lean'))}</td></tr><tr><td>${T('d.faint')}</td><td>${esc(D('basis.faint'))}</td></tr><tr><td>${T('d.bold')}</td><td>${T('d.bold.d')}</td></tr><tr><td>${T('d.zone')}</td><td>${esc(D('basis.zone'))}</td></tr><tr><td>${T('d.complex')}</td><td>${esc(D('complex'))}</td></tr><tr><td>${T('d.edge')}</td><td>${esc(D('edge'))}</td></tr>`;
+  $('#dictT').innerHTML = ['물', '산', '바다', '교통', '화재', ...TRAITS].map(k => `<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${COL[k] || COL.trait};margin-right:6px;vertical-align:-1px"></span>${ICON[k]} ${tn(k)}</td><td>${esc(D(k))}</td></tr>`).join('')
+    + `<tr><td>${T('d.lean')}</td><td>${esc(D('basis.lean'))}</td></tr><tr><td>${T('d.faint')}</td><td>${esc(D('basis.faint'))}</td></tr><tr><td>${T('d.bold')}</td><td>${T('d.bold.d')}</td></tr><tr><td>${T('d.zone')}</td><td>${esc(D('basis.zone'))}</td></tr><tr><td>${T('d.complex')}</td><td>${esc(D('complex'))}</td></tr><tr><td>${ICON['마름']} ${tn('마름')}</td><td>${T('d.dry.d')}</td></tr><tr><td>${T('d.edge')}</td><td>${esc(D('edge'))}</td></tr>`;
   $('#dictFoot').innerHTML = T('dict.foot');
 }
 $('#unitBtn').addEventListener('click', () => { $('#unitBody').innerHTML = T('unit.body'); $('#unitDlg').showModal(); }); $('#unitX').addEventListener('click', () => $('#unitDlg').close());

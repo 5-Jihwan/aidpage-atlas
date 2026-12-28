@@ -18,7 +18,7 @@ J = lambda *a: json.load(open(os.path.join(ROOT, *a), encoding="utf-8"))  # noqa
 
 COLS = [
     ("code", "시군구 코드(행정표준코드 5자리, 2026-07-01 개편 반영)"), ("name", "이름"), ("name_en", "영문 이름"), ("sido", "시도"),
-    ("kind", "행정 유형·해안 여부(같은 유형 안에서 임계 비교)"), ("primary", "주 자연 위해 타입(물·산·바다·마름)"),
+    ("kind", "행정 유형·해안 여부(같은 유형 안에서 임계 비교)"), ("primary", "주 자연 위해 타입(물·산·바다)"), ("tags", "꼬리표(마름 = 상습가뭄재해지구 지정, | 구분)"),
     ("lean", "기준 미달일 때 정도(근접·희미) — 비어 있으면 성립"), ("lean_r", "가장 가까운 위해의 기준 대비 비율"),
     ("secondary", "부 타입"), ("social", "사회 위해(교통)"), ("traits", "특징(서열 없는 묶음, | 구분)"),
     ("bold", "굵게(밀도 상위) 1/0"), ("complex", "복합(위해 2개 이상) 1/0"),
@@ -45,7 +45,7 @@ def main() -> int:
         s = ty["sgg"][code]; m = s.get("metrics", {}); i = idx.get(code, {}); t = tr.get(code) or {}; o = od.get(code) or {}; c = ac.get(code) or {}
         lean = s.get("lean") or {}
         v = dict(code=code, name=i.get("name", ""), name_en=i.get("name_en", ""), sido=i.get("sido_name", ""), kind=s.get("kind", ""),
-                 primary=s.get("primary", ""), lean=lean.get("deg", ""), lean_r=lean.get("r", ""), secondary=s.get("secondary") or "",
+                 primary=s.get("primary", ""), lean=lean.get("deg", ""), lean_r=lean.get("r", ""), tags="|".join(s.get("tags") or []), secondary=s.get("secondary") or "",
                  social=s.get("social") or "", traits="|".join(s.get("traits") or []), bold=int(bool(s.get("bold"))), complex=int(bool(s.get("complex"))),
                  **{k: m.get(k, "") for k in ("flood_r", "ls_r", "slope", "rzf", "e65", "ealone", "single", "dens", "foreign_r", "disabled_r", "basic_r", "traffic_r", "pop")},
                  fi3=t.get("fi3", ""), thr_sub=(t.get("thr") or {}).get("sub", ""), thr_decl=(t.get("thr") or {}).get("decl", ""),
